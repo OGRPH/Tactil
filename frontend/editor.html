@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GlassDeck — Desktop Editor</title>
+  <link rel="stylesheet" href="/static/css/common.css?v=9" />
+  <link rel="stylesheet" href="/static/css/editor.css?v=9" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">⌘</span>
+      <span>GlassDeck Editor</span>
+      <span class="client-pill" id="clientCountPill">0 devices connected</span>
+    </div>
+    <div class="topbar-actions">
+      <label class="checkbox-row" style="margin-right: 8px;">
+        <input type="checkbox" id="autoSwitchToggle" />
+        <span>Auto-Switch Profiles</span>
+      </label>
+      <button class="btn" id="obsModalBtn">OBS Settings</button>
+      <button class="btn" id="pairModalBtn">Pair Device (QR)</button>
+      <button class="btn" id="importBtn">Import JSON</button>
+      <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
+      <button class="btn" id="exportBtn">Export JSON</button>
+      <a class="btn" href="/" style="text-decoration: none;">Open Deck</a>
+      <button class="btn primary" id="saveBtn">Save &amp; Sync</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <!-- Left Sidebar: Profiles, Grid & Pages -->
+    <aside class="sidebar">
+      <div class="panel-section">
+        <div class="section-header">
+          <span>Profiles</span>
+          <div class="row" style="flex: 0 0 auto; gap: 4px;">
+            <button class="btn sm" id="presetModalBtn" title="Add a ready-made preset profile">★ Presets</button>
+            <button class="btn sm" id="addProfileBtn">+ New</button>
+          </div>
+        </div>
+        <div id="profileList" class="panel-section" style="gap: 6px;"></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="panel-section" id="profileSettingsPanel">
+        <div class="section-header"><span>Profile Settings</span></div>
+        <div class="field">
+          <label for="profileNameInput">Name</label>
+          <input type="text" id="profileNameInput" />
+        </div>
+        <div class="field">
+          <div class="section-header" style="margin-bottom: 2px;">
+            <span>Grid Layout</span>
+            <span id="tileCountBadge" style="color: var(--accent-hover); font-size: 11px;">15 tiles</span>
+          </div>
+          <div class="preset-chips" id="gridPresets">
+            <button class="chip" data-cols="3" data-rows="2">3×2</button>
+            <button class="chip" data-cols="4" data-rows="3">4×3</button>
+            <button class="chip" data-cols="5" data-rows="3">5×3</button>
+            <button class="chip" data-cols="6" data-rows="4">6×4</button>
+            <button class="chip" data-cols="8" data-rows="4">8×4</button>
+            <button class="chip" data-cols="8" data-rows="6">8×6</button>
+            <button class="chip" data-cols="10" data-rows="6">10×6</button>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="colsInput">Cols (Unlimited)</label>
+            <div class="stepper-row">
+              <button class="btn sm" id="colsDecBtn" type="button">−</button>
+              <input type="number" id="colsInput" min="1" step="1" />
+              <button class="btn sm" id="colsIncBtn" type="button">+</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="rowsInput">Rows (Unlimited)</label>
+            <div class="stepper-row">
+              <button class="btn sm" id="rowsDecBtn" type="button">−</button>
+              <input type="number" id="rowsInput" min="1" step="1" />
+              <button class="btn sm" id="rowsIncBtn" type="button">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="divider"></div>
+        <div class="section-header"><span>Deck Appearance</span></div>
+        <div class="row">
+          <div class="field">
+            <label for="gapRangeInput">Gap: <span id="gapValText">12px</span></label>
+            <input type="range" id="gapRangeInput" min="0" max="28" value="12" />
+          </div>
+          <div class="field">
+            <label for="radiusRangeInput">Radius: <span id="radiusValText">18px</span></label>
+            <input type="range" id="radiusRangeInput" min="0" max="36" value="18" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="deckBgColorInput">Deck Background</label>
+            <div class="row">
+              <input type="color" id="deckBgColorInput" value="#09090b" style="padding:2px;height:30px;flex:0 0 46px;" />
+              <input type="text" id="deckBgColorHex" value="#09090b" />
+            </div>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="showStatusBarToggle" checked />
+          <span>Show Status Bar on Device</span>
+        </label>
+        <div class="field">
+          <label for="autoSwitchInput">Auto-Switch Apps (comma-separated)</label>
+          <input type="text" id="autoSwitchInput" placeholder="e.g. Discord.exe, obs64.exe" />
+          <div class="row" style="margin-top: 4px;">
+            <select id="openAppsSelect">
+              <option value="">Pick running Windows app…</option>
+            </select>
+            <button class="btn sm" id="refreshAppsBtn" style="flex: 0 0 auto;" title="Refresh running apps">↻</button>
+          </div>
+        </div>
+        <button class="btn danger sm" id="deleteProfileBtn">Delete Profile</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="panel-section">
+        <div class="section-header">
+          <span>Pages</span>
+          <button class="btn sm" id="addPageBtn">+ Page</button>
+        </div>
+        <div id="pageList" class="panel-section" style="gap: 6px;"></div>
+      </div>
+    </aside>
+
+    <!-- Center Stage: Live Device Grid Preview -->
+    <main class="stage">
+      <div class="stage-toolbar">
+        <div class="breadcrumb-bar" id="editorBreadcrumb"></div>
+        <div class="row" style="flex: 0 0 auto;">
+          <button class="btn sm" id="orientationToggleBtn">Landscape</button>
+          <button class="btn sm" id="openFolderBtn" style="display: none;">Open Folder ▸</button>
+        </div>
+      </div>
+
+      <div class="ipad-frame" id="ipadFrame">
+        <div class="preview-grid" id="previewGrid"></div>
+      </div>
+
+      <div class="stage-hint">
+        Click any slot to edit. Drag &amp; drop tiles to rearrange (or drop onto a page tab). Right-click tabs or tiles for options.
+      </div>
+    </main>
+
+    <!-- Right Inspector: Button & Action Editor -->
+    <aside class="inspector" id="inspector">
+      <div class="section-header">
+        <span id="inspectorTitle">Select a Slot</span>
+        <div class="row" style="flex: 0 0 auto;">
+          <button class="btn sm" id="testActionBtn" title="Run this action on Windows now">▶ Test</button>
+          <button class="btn danger sm" id="clearSlotBtn">Clear</button>
+        </div>
+      </div>
+      <div id="inspectorBody" class="panel-section" style="gap: 12px;">
+        <p style="color: var(--text-muted); font-size: 13px;">
+          Click any button or empty slot on the deck grid to configure its label, icon, color, hotkey, macro, or system action.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <!-- OBS WebSocket v5 Settings Modal -->
+  <div class="modal-backdrop hidden" id="obsModal">
+    <div class="modal-card">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0; font-size: 18px;">OBS Studio WebSocket v5</h2>
+        <button class="btn sm" id="closeObsModalBtn" style="flex: 0 0 auto;">✕</button>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
+        In OBS Studio, go to <strong>Tools → WebSocket Server Settings</strong> and enable the server (default port 4455).
+      </p>
+      <div id="obsStatusBanner" class="url-box" style="text-align:center;">Status: Disabled</div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="obsEnabledInput" />
+        <span>Enable OBS WebSocket connection</span>
+      </label>
+      <div class="row">
+        <div class="field">
+          <label for="obsHostInput">Host</label>
+          <input type="text" id="obsHostInput" value="127.0.0.1" />
+        </div>
+        <div class="field" style="flex: 0 0 110px;">
+          <label for="obsPortInput">Port</label>
+          <input type="number" id="obsPortInput" value="4455" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="obsPassInput">Server Password (optional)</label>
+        <input type="password" id="obsPassInput" placeholder="Leave blank if auth disabled in OBS" />
+      </div>
+      <button class="btn primary" id="saveObsBtn">Save &amp; Connect OBS</button>
+    </div>
+  </div>
+
+  <!-- Pair Device QR Modal -->
+  <div class="modal-backdrop hidden" id="pairModal">
+    <div class="modal-card">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0; font-size: 18px;">Pair Your Device</h2>
+        <button class="btn sm" id="closePairModalBtn" style="flex: 0 0 auto;">✕</button>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
+        Scan this QR code with your phone, tablet, or other device on the same Wi-Fi network, or open the URL below in a browser and enter the PIN.
+      </p>
+      <div class="qr-wrap">
+        <img id="qrImage" alt="Pairing QR Code" />
+      </div>
+      <div class="pin-code-large" id="pairPinText">------</div>
+      <div class="url-box" id="pairUrlText"></div>
+      <div class="row">
+        <button class="btn" id="regenPinBtn">New PIN</button>
+        <button class="btn danger" id="revokeDevicesBtn">Revoke Paired Devices</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Preset Profile Gallery Modal -->
+  <div class="modal-backdrop hidden" id="presetModal">
+    <div class="modal-card" style="max-width: 620px;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0; font-size: 18px;">Community Preset Profiles</h2>
+        <button class="btn sm" id="closePresetModalBtn" style="flex: 0 0 auto;">✕</button>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
+        Popular Stream Deck layouts curated from Reddit (r/elgato, r/streamdeckprofiles, r/productivity). Click any preset to add it as a new profile.
+      </p>
+      <div class="preset-gallery" id="presetGallery"></div>
+    </div>
+  </div>
+
+  <div class="context-menu hidden" id="contextMenu" role="menu"></div>
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module" src="/static/js/editor.js?v=9"></script>
+</body>
+</html>

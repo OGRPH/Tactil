@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GlassDeck" />
+  <meta name="theme-color" content="#09090b" />
+  <title>GlassDeck</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <link rel="stylesheet" href="/static/css/common.css?v=9" />
+  <link rel="stylesheet" href="/static/css/deck.css?v=9" />
+</head>
+<body>
+  <div class="deck-shell" id="deckShell">
+    <header class="status-bar" id="statusBar">
+      <div class="status-left">
+        <div class="conn-pill" id="connPill" title="WebSocket Connection">
+          <span class="conn-dot"></span>
+          <span id="connText">Connecting</span>
+        </div>
+        <select class="profile-select" id="profileSelect" aria-label="Profile"></select>
+        <span class="breadcrumb hidden" id="folderBreadcrumb"></span>
+      </div>
+      <div class="status-right">
+        <span class="sys-pill" id="micPill">Mic Live</span>
+        <span class="sys-pill hide-portrait" id="volPill">Vol --%</span>
+        <a class="editor-nav-btn hidden" id="editorLinkBtn" href="/editor" title="Back to Desktop Editor">✎ Editor</a>
+        <button class="icon-btn" id="fullscreenBtn" title="Toggle Fullscreen" aria-label="Fullscreen">⛶</button>
+      </div>
+    </header>
+
+    <main class="grid-stage" id="gridStage">
+      <div class="pages-viewport" id="pagesViewport">
+        <div class="pages-track" id="pagesTrack"></div>
+      </div>
+    </main>
+
+    <footer class="page-footer" id="pageFooter">
+      <button class="page-nav-btn" id="prevPageBtn">‹ Prev</button>
+      <div class="page-dots" id="pageDots"></div>
+      <button class="page-nav-btn" id="nextPageBtn">Next ›</button>
+    </footer>
+  </div>
+
+  <!-- LAN Pairing PIN Overlay -->
+  <div class="pair-overlay hidden" id="pairOverlay">
+    <div class="pair-card">
+      <h1>Pair GlassDeck</h1>
+      <p>Enter the 6-digit PIN shown in your Windows terminal or Deck Editor.</p>
+      <div class="pin-display" id="pinDisplay">
+        <div class="pin-digit"></div>
+        <div class="pin-digit"></div>
+        <div class="pin-digit"></div>
+        <div class="pin-digit"></div>
+        <div class="pin-digit"></div>
+        <div class="pin-digit"></div>
+      </div>
+      <div class="pin-keypad" id="pinKeypad">
+        <button class="pin-key" data-digit="1">1</button>
+        <button class="pin-key" data-digit="2">2</button>
+        <button class="pin-key" data-digit="3">3</button>
+        <button class="pin-key" data-digit="4">4</button>
+        <button class="pin-key" data-digit="5">5</button>
+        <button class="pin-key" data-digit="6">6</button>
+        <button class="pin-key" data-digit="7">7</button>
+        <button class="pin-key" data-digit="8">8</button>
+        <button class="pin-key" data-digit="9">9</button>
+        <button class="pin-key" data-action="back">⌫</button>
+        <button class="pin-key" data-digit="0">0</button>
+        <button class="pin-key primary" data-action="submit">Pair</button>
+      </div>
+      <div class="pair-error" id="pairError"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module" src="/static/js/deck.js?v=8"></script>
+</body>
+</html>

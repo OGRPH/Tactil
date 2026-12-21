@@ -6,14 +6,26 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import secrets
+import sys
 import threading
 import uuid
 from pathlib import Path
 from typing import Any, Dict
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+IS_FROZEN = bool(getattr(sys, "frozen", False))
+if IS_FROZEN:
+    # Read-only bundled assets live in PyInstaller's _MEIPASS (or next to exe);
+    # writable user data lives in %LOCALAPPDATA%\GlassDeck\data so Program Files installs work cleanly.
+    RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
+    BASE_DIR = Path(sys.executable).resolve().parent
+    DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "GlassDeck" / "data"
+else:
+    BASE_DIR = Path(__file__).resolve().parent.parent
+    RESOURCE_DIR = BASE_DIR
+    DATA_DIR = BASE_DIR / "data"
+
 UPLOADS_DIR = DATA_DIR / "uploads"
 CONFIG_PATH = DATA_DIR / "config.json"
 AUTH_PATH = DATA_DIR / "auth.json"

@@ -30,14 +30,14 @@ from fastapi.staticfiles import StaticFiles
 
 from backend import now_playing, updater, win_audio, win_window
 from backend.actions import ActionExecutor
-from backend.config_store import BASE_DIR, UPLOADS_DIR, ConfigStore
+from backend.config_store import BASE_DIR, RESOURCE_DIR, UPLOADS_DIR, ConfigStore
 from backend.obs_client import obs_client
 from backend.soundboard import ALLOWED_AUDIO_EXTS, MAX_AUDIO_BYTES, SOUNDS_DIR, soundboard
 from backend.sys_monitor import sys_monitor
 
 logger = logging.getLogger("glassdeck")
 
-FRONTEND_DIR = BASE_DIR / "frontend"
+FRONTEND_DIR = RESOURCE_DIR / "frontend"
 ALLOWED_UPLOAD_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
 MAX_CONFIG_BYTES = 2 * 1024 * 1024  # 2 MB

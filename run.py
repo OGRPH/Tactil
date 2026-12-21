@@ -17,12 +17,15 @@ import qrcode
 import uvicorn
 
 from backend import main as app_main
+from backend.config_store import DATA_DIR, IS_FROZEN, RESOURCE_DIR
 from backend.tray import create_deck_icon_image, run_tray_icon
 
 
 def ensure_pwa_icons() -> None:
     """Generate crisp PWA Home Screen icons if not already present."""
-    icons_dir = Path(__file__).resolve().parent / "frontend" / "icons"
+    if IS_FROZEN:
+        return
+    icons_dir = RESOURCE_DIR / "frontend" / "icons"
     icons_dir.mkdir(parents=True, exist_ok=True)
     for size in (192, 512):
         path = icons_dir / f"icon-{size}.png"
@@ -63,11 +66,10 @@ def print_startup_banner(port: int, show_qr: bool = True) -> None:
 
 
 def _ensure_stdio() -> None:
-    """When launched via pythonw.exe (no console), sys.stdout/stderr are None and uvicorn logging crashes."""
+    """When launched via pythonw.exe or windowed sidecar (no console), sys.stdout/stderr may be None."""
     if sys.stdout is None or sys.stderr is None:
-        log_dir = Path(__file__).resolve().parent / "data"
-        log_dir.mkdir(parents=True, exist_ok=True)
-        log_file = open(log_dir / "agent.log", "a", encoding="utf-8", buffering=1)
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        log_file = open(DATA_DIR / "agent.log", "a", encoding="utf-8", buffering=1)
         if sys.stdout is None:
             sys.stdout = log_file
         if sys.stderr is None:

@@ -65,11 +65,43 @@ fn is_server_listening(port: u16) -> bool {
 }
 
 fn spawn_backend(port: u16) -> Option<Child> {
+    // 1. Standalone / Installed mode: launch bundled PyInstaller sidecar next to GlassDeck.exe
+    if let Ok(exe_path) = std::env::current_exe() {
+        if let Some(exe_dir) = exe_path.parent() {
+            let sidecar = exe_dir.join("glassdeck-agent.exe");
+            if sidecar.is_file() {
+                let data_dir = std::env::var("LOCALAPPDATA")
+                    .map(|p| PathBuf::from(p).join("GlassDeck").join("data"))
+                    .unwrap_or_else(|_| exe_dir.join("data"));
+                let _ = create_dir_all(&data_dir);
+                let log_path = data_dir.join("agent.log");
+
+                let mut cmd = Command::new(&sidecar);
+                cmd.arg("--port")
+                    .arg(port.to_string())
+                    .arg("--no-qr")
+                    .current_dir(exe_dir);
+
+                if let Ok(log_file) = OpenOptions::new().create(true).append(true).open(&log_path) {
+                    if let Ok(err_file) = log_file.try_clone() {
+                        cmd.stdout(Stdio::from(log_file)).stderr(Stdio::from(err_file));
+                    }
+                }
+
+                #[cfg(windows)]
+                cmd.creation_flags(CREATE_NO_WINDOW);
+
+                if let Ok(child) = cmd.spawn() {
+                    return Some(child);
+                }
+            }
+        }
+    }
+
+    // 2. Development mode: strictly launch the verified local .venv Python inside project root
     let root = find_project_root()?;
     let run_py = root.join("run.py");
 
-    // Strictly launch the verified local virtual-environment Python inside project root
-    // (avoids unqualified PATH binary planting)
     let canonical_root = std::fs::canonicalize(&root).ok()?;
     let run_py = std::fs::canonicalize(&run_py).ok()?;
     if !run_py.starts_with(&canonical_root) || !run_py.is_file() {
@@ -86,7 +118,7 @@ fn spawn_backend(port: u16) -> Option<Child> {
         return None;
     };
 
-    let data_dir = root.join("data");
+    let data_dir = canonical_root.join("data");
     let _ = create_dir_all(&data_dir);
     let log_path = data_dir.join("agent.log");
 
@@ -95,7 +127,7 @@ fn spawn_backend(port: u16) -> Option<Child> {
         .arg("--port")
         .arg(port.to_string())
         .arg("--no-qr")
-        .current_dir(&root);
+        .current_dir(&canonical_root);
 
     if let Ok(log_file) = OpenOptions::new().create(true).append(true).open(&log_path) {
         if let Ok(err_file) = log_file.try_clone() {

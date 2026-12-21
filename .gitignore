@@ -10,5 +10,10 @@ data/
 Thumbs.db
 desktop/target/
 desktop/gen/
+desktop/binaries/
+build/
+dist/
+*.spec
 GlassDeck.exe
 iPadDeck.exe
+GlassDeck_*_setup.exe

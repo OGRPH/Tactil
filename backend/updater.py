@@ -19,7 +19,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import httpx
 
-from backend.config_store import BASE_DIR
+from backend.config_store import BASE_DIR, IS_FROZEN
 
 logger = logging.getLogger("glassdeck.updater")
 
@@ -278,6 +278,11 @@ async def _apply_via_zip() -> Dict[str, Any]:
 
 async def apply_update() -> Dict[str, Any]:
     """Pull the latest version from GitHub via git pull (preferred) or safe ZIP extraction."""
+    if IS_FROZEN:
+        return {
+            "ok": False,
+            "error": "Standalone installer build detected. Click 'View Releases on GitHub' to download and run the latest GlassDeck setup .exe.",
+        }
     if _can_git_pull():
         return _apply_via_git_pull()
     return await _apply_via_zip()

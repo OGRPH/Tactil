@@ -339,7 +339,12 @@ class ActionExecutor:
             except Exception:
                 content = body.encode("utf-8")
 
-        async with httpx.AsyncClient(timeout=safe_timeout, follow_redirects=False) as client:
+        import ssl
+
+        tls_ctx = ssl.create_default_context()
+        tls_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+
+        async with httpx.AsyncClient(timeout=safe_timeout, follow_redirects=False, verify=tls_ctx) as client:
             resp = await client.request(
                 method=safe_method,
                 url=url,

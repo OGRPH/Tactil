@@ -68,15 +68,22 @@ fn spawn_backend(port: u16) -> Option<Child> {
     let root = find_project_root()?;
     let run_py = root.join("run.py");
 
-    // Prefer python.exe + CREATE_NO_WINDOW (zero console flash, full stdio support)
-    let python = root.join(".venv").join("Scripts").join("python.exe");
-    let pythonw = root.join(".venv").join("Scripts").join("pythonw.exe");
-    let exe = if python.exists() {
+    // Strictly launch the verified local virtual-environment Python inside project root
+    // (avoids unqualified PATH binary planting)
+    let canonical_root = std::fs::canonicalize(&root).ok()?;
+    let run_py = std::fs::canonicalize(&run_py).ok()?;
+    if !run_py.starts_with(&canonical_root) || !run_py.is_file() {
+        return None;
+    }
+
+    let python = canonical_root.join(".venv").join("Scripts").join("python.exe");
+    let pythonw = canonical_root.join(".venv").join("Scripts").join("pythonw.exe");
+    let exe = if python.is_file() {
         python
-    } else if pythonw.exists() {
+    } else if pythonw.is_file() {
         pythonw
     } else {
-        PathBuf::from("python.exe")
+        return None;
     };
 
     let data_dir = root.join("data");
@@ -146,7 +153,8 @@ fn main() {
     let port: u16 = std::env::var("GLASSDECK_PORT")
         .or_else(|_| std::env::var("IPADDECK_PORT"))
         .ok()
-        .and_then(|v| v.parse().ok())
+        .and_then(|v| v.parse::<u16>().ok())
+        .filter(|&p| p >= 1024)
         .unwrap_or(DEFAULT_PORT);
 
     let agent_state = Arc::new(AgentState {

@@ -28,7 +28,7 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import now_playing, win_audio, win_window
+from backend import now_playing, updater, win_audio, win_window
 from backend.actions import ActionExecutor
 from backend.config_store import BASE_DIR, UPLOADS_DIR, ConfigStore
 from backend.obs_client import obs_client
@@ -635,6 +635,21 @@ async def api_reset_config(request: Request):
     public_cfg = store.get_public_config()
     await hub.broadcast({"type": "config_updated", "config": public_cfg})
     return {"ok": True, "config": public_cfg}
+
+
+# ---------- GitHub Updates (Localhost Only) ----------
+
+
+@app.get("/api/updates/check")
+async def api_check_updates(request: Request):
+    _require_auth(request, localhost_only=True)
+    return await updater.check_for_updates()
+
+
+@app.post("/api/updates/apply")
+async def api_apply_update(request: Request):
+    _require_auth(request, localhost_only=True)
+    return await updater.apply_update()
 
 
 # ---------- Custom Icon Uploads ----------

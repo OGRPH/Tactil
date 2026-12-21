@@ -41,6 +41,14 @@ const els = {
   autoSwitchToggle: document.getElementById('autoSwitchToggle'),
   pairModalBtn: document.getElementById('pairModalBtn'),
   obsModalBtn: document.getElementById('obsModalBtn'),
+  updateModalBtn: document.getElementById('updateModalBtn'),
+  updateModal: document.getElementById('updateModal'),
+  closeUpdateModalBtn: document.getElementById('closeUpdateModalBtn'),
+  updateStatusBanner: document.getElementById('updateStatusBanner'),
+  updateDetailsBox: document.getElementById('updateDetailsBox'),
+  recheckUpdateBtn: document.getElementById('recheckUpdateBtn'),
+  pullUpdateBtn: document.getElementById('pullUpdateBtn'),
+  viewGithubReleaseLink: document.getElementById('viewGithubReleaseLink'),
   obsModal: document.getElementById('obsModal'),
   closeObsModalBtn: document.getElementById('closeObsModalBtn'),
   obsStatusBanner: document.getElementById('obsStatusBanner'),
@@ -2193,6 +2201,88 @@ els.saveObsBtn.addEventListener('click', async () => {
   };
   await saveConfig(false);
   setTimeout(openObsModal, 700);
+});
+
+// GitHub Updates Modal
+async function runUpdateCheck() {
+  els.updateStatusBanner.textContent = 'Checking GitHub for updates…';
+  els.updateDetailsBox.innerHTML = '';
+  els.pullUpdateBtn.disabled = true;
+  try {
+    const resp = await fetch('/api/updates/check');
+    const data = await resp.json();
+    if (!resp.ok || data.ok === false) {
+      els.updateStatusBanner.textContent = data.error || 'Failed to check for updates';
+      return;
+    }
+
+    const cur = `v${data.current_version || '1.0.0'}${data.local_commit ? ` (${data.local_commit})` : ''}`;
+    const lat = `v${data.latest_version || '1.0.0'}${data.remote_commit ? ` (${data.remote_commit})` : ''}`;
+    if (data.release_url) els.viewGithubReleaseLink.href = data.release_url;
+
+    if (data.update_available) {
+      els.updateStatusBanner.textContent = `Update available: ${lat}`;
+      els.pullUpdateBtn.textContent = data.can_git_pull ? 'Pull Update (git pull)' : 'Download & Apply Update';
+      els.pullUpdateBtn.disabled = false;
+    } else {
+      els.updateStatusBanner.textContent = `Up to date ✓ (${cur})`;
+      els.pullUpdateBtn.textContent = 'Force Re-Sync from GitHub';
+      els.pullUpdateBtn.disabled = false;
+    }
+
+    let detailsHtml = `
+      <div><strong>Installed:</strong> ${escapeHtml(cur)}</div>
+      <div><strong>Latest on GitHub:</strong> ${escapeHtml(lat)}</div>
+    `;
+    if (data.remote_commit_msg) {
+      detailsHtml += `<div><strong>Latest commit:</strong> ${escapeHtml(data.remote_commit_msg)}</div>`;
+    }
+    if (data.release_notes) {
+      detailsHtml += `<div style="max-height:110px;overflow-y:auto;padding:8px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);white-space:pre-wrap;font-size:12px;">${escapeHtml(data.release_notes)}</div>`;
+    }
+    els.updateDetailsBox.innerHTML = detailsHtml;
+  } catch {
+    els.updateStatusBanner.textContent = 'Could not reach local agent to check updates';
+  }
+}
+
+els.updateModalBtn.addEventListener('click', () => {
+  els.updateModal.classList.remove('hidden');
+  runUpdateCheck();
+});
+els.closeUpdateModalBtn.addEventListener('click', () => els.updateModal.classList.add('hidden'));
+els.updateModal.addEventListener('click', (e) => {
+  if (e.target === els.updateModal) els.updateModal.classList.add('hidden');
+});
+els.recheckUpdateBtn.addEventListener('click', runUpdateCheck);
+
+els.pullUpdateBtn.addEventListener('click', async () => {
+  els.pullUpdateBtn.disabled = true;
+  els.updateStatusBanner.textContent = 'Pulling latest version from GitHub…';
+  try {
+    const resp = await fetch('/api/updates/apply', {
+      method: 'POST',
+      headers: { 'X-GlassDeck-Request': '1' },
+    });
+    const data = await resp.json();
+    if (!resp.ok || data.ok === false) {
+      els.updateStatusBanner.textContent = data.error || 'Update failed';
+      showToast(data.error || 'Update failed', true);
+      els.pullUpdateBtn.disabled = false;
+      return;
+    }
+    els.updateStatusBanner.textContent = data.message || 'Update complete!';
+    showToast(data.updated ? 'Updated from GitHub! Reloading…' : 'Already up to date');
+    if (data.updated) {
+      setTimeout(() => window.location.reload(), 1400);
+    } else {
+      els.pullUpdateBtn.disabled = false;
+    }
+  } catch {
+    els.updateStatusBanner.textContent = 'Failed to apply update';
+    showToast('Failed to apply update', true);
+    els.pullUpdateBtn.disabled = false;
+  }
 });
 
 // ---------- iOS-Style Live Reflow Tile Drag & Drop ----------

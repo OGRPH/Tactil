@@ -2,6 +2,37 @@
 
 A lightweight, near-zero-latency, local-network Stream Deck alternative that runs full-screen on **any phone, tablet, or browser (iOS, iPadOS, Android, Desktop PWA)** and controls your **Windows PC** via native Win32 APIs and WebSockets.
 
+<p align="center">
+  <img src="docs/media/editor-liquid-glass.png" alt="Tactil Desktop Editor — Liquid Glass Theme" width="100%" />
+</p>
+
+## Live Demos & Screenshots
+
+### Theme Switcher (`Liquid Glass` · `Obsidian` · `Frosted Light`)
+<p align="center">
+  <img src="docs/media/demo-themes.gif" alt="Switching between Liquid Glass, Obsidian, and Frosted Light themes" width="90%" />
+</p>
+
+### iOS-Style Live Reflow Drag & Drop
+<p align="center">
+  <img src="docs/media/demo-drag-reflow.gif" alt="Live drag-and-drop tile rearranging with iOS-style reflow" width="90%" />
+</p>
+
+### Multi-Page Touch Deck & Instant Profile Switching
+<p align="center">
+  <img src="docs/media/demo-deck-tablet.gif" alt="Tablet touch deck swiping between pages and switching profiles" width="85%" />
+</p>
+
+### Responsive Touch Deck (Tablet & Phone)
+| Tablet Landscape (iPad / Android) | Phone Portrait (Auto-Refit Grid) |
+| :---: | :---: |
+| <img src="docs/media/deck-tablet-landscape.png" alt="Tactil Tablet Landscape Deck with live CPU/GPU/Network telemetry" width="560" /> | <img src="docs/media/deck-phone-portrait.png" alt="Tactil Phone Portrait Deck auto-refitted grid" width="240" /> |
+
+### Desktop Editor, Community Presets & Instant QR Pairing
+| Obsidian Theme | `★ Presets` Gallery | Pair Device (QR + PIN) |
+| :---: | :---: | :---: |
+| <img src="docs/media/editor-obsidian.png" alt="Tactil Desktop Editor — Obsidian Theme" width="300" /> | <img src="docs/media/editor-presets.png" alt="Tactil Community Preset Profiles" width="300" /> | <img src="docs/media/editor-qr-pairing.png" alt="Tactil QR Code & 6-Digit PIN Pairing Modal" width="300" /> |
+
 ## Key Features
 - **Works on Any Screen Size:** Automatically detects your device's screen size and orientation (phone, tablet, mini display, or desktop), refits the grid so buttons always fit comfortably, and supports smooth vertical scrolling for ultra-dense unlimited grids.
 - **iOS-Style Swiping & Rearranging:** Smooth 1:1 finger-tracking horizontal page swiping with rubber-band overscroll on your device, plus iOS Home Screen–style live reflow drag-and-drop (with gentle jiggle and spring settle) in the Desktop Editor.

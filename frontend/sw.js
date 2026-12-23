@@ -1,4 +1,4 @@
-const CACHE_NAME = 'glassdeck-shell-v9';
+const CACHE_NAME = 'tactil-shell-v1';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',

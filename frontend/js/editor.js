@@ -1,5 +1,5 @@
 import { SVG_ICONS, EMOJI_PRESETS, COLOR_PRESETS, renderIconHTML, isSafeImageUrl, escapeHtml } from './icons.js?v=8';
-import { PRESET_PROFILES } from './presets.js?v=13';
+import { PRESET_PROFILES, AI_PROFILE_PROMPT } from './presets.js?v=15';
 
 // Ensure the Desktop Editor is never intercepted by a stale PWA Service Worker
 if ('serviceWorker' in navigator && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) {
@@ -16,7 +16,7 @@ const VALID_THEMES = ['liquid-glass', 'obsidian', 'frosted-light'];
 function applyUiTheme(themeName) {
   const t = VALID_THEMES.includes(themeName) ? themeName : 'liquid-glass';
   document.documentElement.dataset.theme = t;
-  try { localStorage.setItem('glassdeck_ui_theme', t); } catch {}
+  try { localStorage.setItem('tactil_ui_theme', t); } catch {}
   const switcher = document.getElementById('themeSwitcher');
   if (switcher) {
     switcher.querySelectorAll('[data-ui-theme]').forEach((btn) => {
@@ -26,7 +26,7 @@ function applyUiTheme(themeName) {
 }
 
 try {
-  applyUiTheme(localStorage.getItem('glassdeck_ui_theme') || 'liquid-glass');
+  applyUiTheme(localStorage.getItem('tactil_ui_theme') || 'liquid-glass');
 } catch {
   applyUiTheme('liquid-glass');
 }
@@ -37,11 +37,13 @@ const state = {
   pageIndex: 0,
   folderStack: [], // array of { slot, folder }
   selectedSlot: null,
+  selectedSlots: new Set(), // multi-select for Bulk Edit
   portraitPreview: false,
   audioDevices: [],
   audioSessions: [],
   soundClips: [],
   soundDevices: [],
+  plugins: [],
   obsState: { connected: false, scenes: [], inputs: [] },
   uploadedIcons: [],
   iconApps: [],
@@ -57,9 +59,48 @@ const state = {
 };
 
 const els = {
+  appVersionPill: document.getElementById('appVersionPill'),
   clientCountPill: document.getElementById('clientCountPill'),
   themeSwitcher: document.getElementById('themeSwitcher'),
   autoSwitchToggle: document.getElementById('autoSwitchToggle'),
+  cmdPaletteBtn: document.getElementById('cmdPaletteBtn'),
+  studioModalBtn: document.getElementById('studioModalBtn'),
+  pluginsModalBtn: document.getElementById('pluginsModalBtn'),
+  pluginsModal: document.getElementById('pluginsModal'),
+  closePluginsModalBtn: document.getElementById('closePluginsModalBtn'),
+  rescanPluginsBtn: document.getElementById('rescanPluginsBtn'),
+  pluginList: document.getElementById('pluginList'),
+  hostNameInput: document.getElementById('hostNameInput'),
+  hostUrlInput: document.getElementById('hostUrlInput'),
+  hostColorInput: document.getElementById('hostColorInput'),
+  addHostBtn: document.getElementById('addHostBtn'),
+  hostList: document.getElementById('hostList'),
+  studioModal: document.getElementById('studioModal'),
+  closeStudioModalBtn: document.getElementById('closeStudioModalBtn'),
+  addTemplateBtn: document.getElementById('addTemplateBtn'),
+  templateList: document.getElementById('templateList'),
+  globalDockEnabledInput: document.getElementById('globalDockEnabledInput'),
+  globalDockExcludeList: document.getElementById('globalDockExcludeList'),
+  historyModalBtn: document.getElementById('historyModalBtn'),
+  historyModal: document.getElementById('historyModal'),
+  closeHistoryModalBtn: document.getElementById('closeHistoryModalBtn'),
+  snapshotLabelInput: document.getElementById('snapshotLabelInput'),
+  createSnapshotBtn: document.getElementById('createSnapshotBtn'),
+  exportDiagnosticsBtn: document.getElementById('exportDiagnosticsBtn'),
+  snapshotList: document.getElementById('snapshotList'),
+  snapshotDiffBox: document.getElementById('snapshotDiffBox'),
+  cmdPaletteModal: document.getElementById('cmdPaletteModal'),
+  cmdPaletteInput: document.getElementById('cmdPaletteInput'),
+  cmdPaletteList: document.getElementById('cmdPaletteList'),
+  vaultModalBtn: document.getElementById('vaultModalBtn'),
+  vaultModal: document.getElementById('vaultModal'),
+  closeVaultModalBtn: document.getElementById('closeVaultModalBtn'),
+  vaultKeyInput: document.getElementById('vaultKeyInput'),
+  vaultValInput: document.getElementById('vaultValInput'),
+  vaultAddBtn: document.getElementById('vaultAddBtn'),
+  vaultKeyList: document.getElementById('vaultKeyList'),
+  undoBtn: document.getElementById('undoBtn'),
+  redoBtn: document.getElementById('redoBtn'),
   pairModalBtn: document.getElementById('pairModalBtn'),
   obsModalBtn: document.getElementById('obsModalBtn'),
   updateModalBtn: document.getElementById('updateModalBtn'),
@@ -80,11 +121,18 @@ const els = {
   saveObsBtn: document.getElementById('saveObsBtn'),
   importBtn: document.getElementById('importBtn'),
   importFileInput: document.getElementById('importFileInput'),
+  importModal: document.getElementById('importModal'),
+  closeImportModalBtn: document.getElementById('closeImportModalBtn'),
+  importSummaryBox: document.getElementById('importSummaryBox'),
+  importSecurityWarn: document.getElementById('importSecurityWarn'),
+  importMergeBtn: document.getElementById('importMergeBtn'),
+  importReplaceBtn: document.getElementById('importReplaceBtn'),
   exportBtn: document.getElementById('exportBtn'),
   saveBtn: document.getElementById('saveBtn'),
   profileList: document.getElementById('profileList'),
   presetModalBtn: document.getElementById('presetModalBtn'),
   presetModal: document.getElementById('presetModal'),
+  copyAiPromptBtn: document.getElementById('copyAiPromptBtn'),
   closePresetModalBtn: document.getElementById('closePresetModalBtn'),
   presetGallery: document.getElementById('presetGallery'),
   addProfileBtn: document.getElementById('addProfileBtn'),
@@ -236,13 +284,14 @@ async function loadInitialData() {
       }
     };
 
-    const [info, audioData, sessData, soundsData, obsData, uploadsData] = await Promise.all([
+    const [info, audioData, sessData, soundsData, obsData, uploadsData, pluginsData] = await Promise.all([
       safeJson('/api/info'),
       safeJson('/api/system/audio-devices'),
       safeJson('/api/system/audio-sessions'),
       safeJson('/api/soundboard/clips'),
       safeJson('/api/obs/state'),
       safeJson('/api/icons/uploads'),
+      safeJson('/api/plugins'),
     ]);
 
     state.audioDevices = audioData.devices || [];
@@ -251,7 +300,11 @@ async function loadInitialData() {
     state.soundDevices = soundsData.devices || [];
     state.obsState = obsData.obs || state.obsState;
     state.uploadedIcons = uploadsData.icons || [];
+    state.plugins = pluginsData.plugins || [];
 
+    if (els.appVersionPill && info.version) {
+      els.appVersionPill.textContent = `v${info.version}`;
+    }
     els.clientCountPill.textContent = `${info.connected_clients || 0} device${info.connected_clients === 1 ? '' : 's'} connected`;
 
     refreshRunningApps();
@@ -288,7 +341,7 @@ async function saveConfig(silent = false) {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
-        'X-GlassDeck-Request': '1',
+        'X-Tactil-Request': '1',
       },
       body: JSON.stringify(state.config),
     });
@@ -433,30 +486,46 @@ function renderPreview() {
 
     const btn = buttons[String(i)];
     const el = document.createElement('div');
-    el.className = `deck-key ${btn ? '' : 'empty'} ${!isRearranging && state.selectedSlot === i ? 'selected' : ''}`;
+    const isBulk = !isRearranging && state.selectedSlots.has(i);
+    el.className = `deck-key ${btn ? '' : 'empty'} ${!isRearranging && state.selectedSlot === i && !isBulk ? 'selected' : ''} ${isBulk ? 'bulk-selected' : ''}`;
     el.dataset.slot = String(i);
     if (btn) el.dataset.btnId = btn.id;
 
     if (btn) {
-      el.style.setProperty('--key-bg', btn.color || '#18181b');
-      el.style.setProperty('--key-fg', btn.text_color || '#ffffff');
+      const resolved = resolveButtonWithTemplate(btn);
+      el.style.setProperty('--key-bg', resolved.color || '#18181b');
+      el.style.setProperty('--key-fg', resolved.text_color || '#ffffff');
       const colSpan = Math.max(1, Math.min(cols, Number(btn.col_span) || 1));
       const rowSpan = Math.max(1, Math.min(rows, Number(btn.row_span) || 1));
       if (colSpan > 1) el.style.gridColumn = `span ${colSpan}`;
       if (rowSpan > 1) el.style.gridRow = `span ${rowSpan}`;
-      if (btn.icon_fit === 'cover' && btn.icon?.type === 'image' && btn.icon?.value) {
+      if (resolved.icon_fit === 'cover' && btn.icon?.type === 'image' && btn.icon?.value) {
         el.classList.add('icon-cover');
       }
+      const tplBadge = btn.template_id ? '<span class="tpl-badge" title="Inherits Key Template">T</span>' : '';
       const badge = btn.type === 'folder' ? '<span class="folder-badge"></span>' : btn.type === 'toggle' ? '<span class="toggle-dot"></span>' : '';
       el.innerHTML = `
+        ${tplBadge}
         ${badge}
         ${btn.icon?.value ? `<div class="btn-icon-wrap">${renderIconHTML(btn.icon)}</div>` : ''}
         ${btn.label ? `<div class="btn-label">${escapeHtml(btn.label)}</div>` : ''}
       `;
     }
 
-    el.addEventListener('click', () => {
+    el.addEventListener('click', (ev) => {
       if (performance.now() < state.suppressClickUntil) return;
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey) {
+        if (!buttons[String(i)]) return;
+        if (state.selectedSlots.size === 0 && state.selectedSlot !== null && buttons[String(state.selectedSlot)]) {
+          state.selectedSlots.add(state.selectedSlot);
+        }
+        if (state.selectedSlots.has(i)) state.selectedSlots.delete(i);
+        else state.selectedSlots.add(i);
+        renderPreview();
+        renderInspector();
+        return;
+      }
+      state.selectedSlots.clear();
       if (!buttons[String(i)]) {
         buttons[String(i)] = createEmptyButton();
       }
@@ -498,10 +567,130 @@ function openSelectedFolder(slot, btn) {
   renderAll();
 }
 
+function resolveButtonWithTemplate(btn) {
+  if (!btn || !btn.template_id) return btn;
+  const tpl = (state.config?.templates || []).find((t) => t.id === btn.template_id);
+  if (!tpl) return btn;
+  return {
+    ...btn,
+    color: btn.color || tpl.color,
+    active_color: btn.active_color || tpl.active_color,
+    text_color: btn.text_color || tpl.text_color,
+    icon_fit: btn.icon_fit || tpl.icon_fit,
+  };
+}
+
+function renderBulkInspector() {
+  const slots = Array.from(state.selectedSlots).sort((a, b) => a - b);
+  const map = getActiveButtonsMap();
+  const templates = state.config?.templates || [];
+  els.testActionBtn.disabled = true;
+  els.clearSlotBtn.disabled = true;
+  els.inspectorTitle.textContent = `Bulk Edit (${slots.length} Tiles)`;
+  els.inspectorBody.innerHTML = `
+    <p style="font-size:12.5px;color:var(--text-muted);margin:0;">
+      Editing <strong>${slots.length}</strong> selected tiles at once. Click any tile without Shift/Ctrl to exit Bulk Edit.
+    </p>
+    <div class="field">
+      <label>Apply Key Template</label>
+      <div class="row">
+        <select id="bulkTplSelect">
+          <option value="">Choose template…</option>
+          <option value="__none__">Detach Template (None)</option>
+          ${templates.map((t) => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('')}
+        </select>
+        <button class="btn sm primary" id="bulkApplyTplBtn" type="button" style="flex:0 0 auto;">Apply</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Set Background Color</label>
+      <div class="row">
+        <input type="color" id="bulkColorInput" value="#1e293b" style="padding:2px;height:32px;flex:0 0 56px;" />
+        <button class="btn sm" id="bulkApplyColorBtn" type="button">Apply Color</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Set Text Color</label>
+      <div class="row">
+        <input type="color" id="bulkTextColorInput" value="#ffffff" style="padding:2px;height:32px;flex:0 0 56px;" />
+        <button class="btn sm" id="bulkApplyTextColorBtn" type="button">Apply Text</button>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn sm" id="bulkClearSelectionBtn" type="button">Deselect All</button>
+      <button class="btn sm danger" id="bulkDeleteBtn" type="button">Delete ${slots.length} Tiles</button>
+    </div>
+  `;
+
+  document.getElementById('bulkApplyTplBtn').addEventListener('click', () => {
+    const tid = document.getElementById('bulkTplSelect').value;
+    if (!tid) return;
+    pushUndoState();
+    slots.forEach((s) => {
+      const b = map[String(s)];
+      if (!b) return;
+      if (tid === '__none__') {
+        delete b.template_id;
+      } else {
+        b.template_id = tid;
+        delete b.color;
+        delete b.active_color;
+        delete b.text_color;
+      }
+    });
+    renderPreview();
+    saveConfig(true);
+    showToast(`Updated template on ${slots.length} tiles`);
+  });
+
+  document.getElementById('bulkApplyColorBtn').addEventListener('click', () => {
+    const color = document.getElementById('bulkColorInput').value;
+    pushUndoState();
+    slots.forEach((s) => {
+      if (map[String(s)]) map[String(s)].color = color;
+    });
+    renderPreview();
+    saveConfig(true);
+    showToast(`Applied color to ${slots.length} tiles`);
+  });
+
+  document.getElementById('bulkApplyTextColorBtn').addEventListener('click', () => {
+    const color = document.getElementById('bulkTextColorInput').value;
+    pushUndoState();
+    slots.forEach((s) => {
+      if (map[String(s)]) map[String(s)].text_color = color;
+    });
+    renderPreview();
+    saveConfig(true);
+    showToast(`Applied text color to ${slots.length} tiles`);
+  });
+
+  document.getElementById('bulkClearSelectionBtn').addEventListener('click', () => {
+    state.selectedSlots.clear();
+    renderPreview();
+    renderInspector();
+  });
+
+  document.getElementById('bulkDeleteBtn').addEventListener('click', () => {
+    pushUndoState();
+    slots.forEach((s) => delete map[String(s)]);
+    state.selectedSlots.clear();
+    state.selectedSlot = null;
+    renderPreview();
+    renderInspector();
+    saveConfig(true);
+    showToast(`Deleted ${slots.length} tiles`);
+  });
+}
+
 // ---------- Inspector ----------
 
 function renderInspector() {
   stopHotkeyRecording();
+  if (state.selectedSlots.size > 1) {
+    renderBulkInspector();
+    return;
+  }
   const btn = getSelectedButton();
   els.testActionBtn.disabled = !btn || btn.type === 'folder';
   els.clearSlotBtn.disabled = !btn;
@@ -510,7 +699,7 @@ function renderInspector() {
     els.inspectorTitle.textContent = 'Select a Slot';
     els.inspectorBody.innerHTML = `
       <p style="color: var(--text-muted); font-size: 13px;">
-        Click any slot on the device preview to create or edit a button.
+        Click any slot on the device preview to create or edit a button. Hold <strong>Shift</strong> or <strong>Ctrl</strong> while clicking tiles to Bulk Edit.
       </p>`;
     return;
   }
@@ -520,6 +709,10 @@ function renderInspector() {
   const isFolder = btn.type === 'folder';
   const isWidget = btn.type === 'widget';
   const isTimer = btn.type === 'timer';
+  const isWorkflow = btn.type === 'workflow';
+  const templates = state.config?.templates || [];
+  const linkedTpl = btn.template_id ? templates.find((t) => t.id === btn.template_id) : null;
+  const hasStyleOverride = Boolean(linkedTpl && (btn.color || btn.active_color || btn.text_color));
 
   els.inspectorBody.innerHTML = `
     <div class="field">
@@ -527,9 +720,22 @@ function renderInspector() {
       <select id="btnModeSelect">
         <option value="action" ${btn.type === 'action' ? 'selected' : ''}>Standard Action</option>
         <option value="toggle" ${isToggle ? 'selected' : ''}>Toggle (2-State)</option>
+        <option value="workflow" ${isWorkflow ? 'selected' : ''}>Workflow (DAG Flow &amp; Logic)</option>
+        <option value="encoder" ${btn.type === 'encoder' ? 'selected' : ''}>Rotary Encoder / Dial (− / Press / +)</option>
         <option value="widget" ${isWidget ? 'selected' : ''}>Live Monitor / Now Playing Tile</option>
         <option value="timer" ${isTimer ? 'selected' : ''}>Countdown / Pomodoro Timer</option>
         <option value="folder" ${isFolder ? 'selected' : ''}>Folder (Nested Grid)</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <div class="row" style="justify-content:space-between;">
+        <label style="flex:0 0 auto;">Key Template ${hasStyleOverride ? '<span style="color:#38bdf8;">• Overridden</span>' : ''}</label>
+        ${hasStyleOverride ? '<button type="button" class="btn sm" id="resetTemplateOverridesBtn" style="flex:0 0 auto;padding:2px 8px;">Reset to Template</button>' : ''}
+      </div>
+      <select id="btnTemplateSelect">
+        <option value="">None (Standalone Style)</option>
+        ${templates.map((t) => `<option value="${escapeHtml(t.id)}" ${btn.template_id === t.id ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
       </select>
     </div>
 
@@ -635,12 +841,47 @@ function renderInspector() {
 function bindInspectorBaseEvents(btn) {
   document.getElementById('btnModeSelect').addEventListener('change', (e) => {
     btn.type = e.target.value;
-    if (btn.type === 'folder') {
+    if (btn.type === 'encoder') {
+    btn.step_up_action = btn.step_up_action || { type: 'volume', mode: 'up', step: 4 };
+    btn.step_down_action = btn.step_down_action || { type: 'volume', mode: 'down', step: 4 };
+    btn.press_action = btn.press_action || { type: 'volume', mode: 'toggle_mute' };
+    sec.innerHTML = `
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0;">
+        Maps to rotary detents on hardware dials and degrades cleanly into a <strong>− / Tap / +</strong> split tile on touch screens.
+      </p>
+      <div id="encUpMount" class="panel-section"></div>
+      <div class="divider"></div>
+      <div id="encDownMount" class="panel-section"></div>
+      <div class="divider"></div>
+      <div id="encPressMount" class="panel-section"></div>
+    `;
+    renderSingleActionEditor(document.getElementById('encUpMount'), btn.step_up_action, 'Clockwise / + Action', (u) => { btn.step_up_action = u; });
+    renderSingleActionEditor(document.getElementById('encDownMount'), btn.step_down_action, 'Counter-Clockwise / − Action', (u) => { btn.step_down_action = u; });
+    renderSingleActionEditor(document.getElementById('encPressMount'), btn.press_action, 'Center Press Action', (u) => { btn.press_action = u; });
+    return;
+  }
+
+  if (btn.type === 'folder') {
       btn.folder = btn.folder || { name: btn.label || 'Folder', buttons: {} };
     } else if (btn.type === 'widget') {
       btn.widget_kind = btn.widget_kind || 'cpu';
     } else if (btn.type === 'timer') {
       btn.duration_sec = btn.duration_sec || 1500;
+    } else if (btn.type === 'encoder') {
+      btn.step_up_action = btn.step_up_action || { type: 'volume', mode: 'up', step: 4 };
+      btn.step_down_action = btn.step_down_action || { type: 'volume', mode: 'down', step: 4 };
+      btn.press_action = btn.press_action || { type: 'volume', mode: 'toggle_mute' };
+    } else if (btn.type === 'workflow') {
+      btn.workflow = btn.workflow || {
+        timeout_ms: 15000,
+        error_policy: 'continue_with_warning',
+        entry: 'n1',
+        nodes: {
+          n1: { kind: 'condition', expr: { op: 'eq', left: '{{state.obs.connected}}', right: true }, then: 'n2', else: 'n3' },
+          n2: { kind: 'action', action: { type: 'obs', mode: 'toggle_record' }, next: null },
+          n3: { kind: 'delay', delay_ms: 250, next: null },
+        },
+      };
     } else if (btn.type === 'toggle') {
       btn.state_binding = btn.state_binding || 'custom';
       btn.active_color = btn.active_color || '#dc2626';
@@ -653,6 +894,38 @@ function bindInspectorBaseEvents(btn) {
     renderPreview();
     renderInspector();
   });
+
+  const tplSelect = document.getElementById('btnTemplateSelect');
+  if (tplSelect) {
+    tplSelect.addEventListener('change', (e) => {
+      pushUndoState();
+      const val = e.target.value;
+      if (!val) {
+        delete btn.template_id;
+      } else {
+        btn.template_id = val;
+        delete btn.color;
+        delete btn.active_color;
+        delete btn.text_color;
+      }
+      renderPreview();
+      renderInspector();
+    });
+  }
+
+  const resetTplBtn = document.getElementById('resetTemplateOverridesBtn');
+  if (resetTplBtn) {
+    resetTplBtn.addEventListener('click', () => {
+      pushUndoState();
+      delete btn.color;
+      delete btn.active_color;
+      delete btn.text_color;
+      delete btn.icon_fit;
+      renderPreview();
+      renderInspector();
+      showToast('Reset tile style to template defaults');
+    });
+  }
 
   document.getElementById('btnLabelInput').addEventListener('input', (e) => {
     btn.label = e.target.value;
@@ -843,7 +1116,7 @@ function renderIconPicker(btn) {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'X-GlassDeck-Request': '1',
+            'X-Tactil-Request': '1',
           },
           body: JSON.stringify({ path: targetPath }),
         });
@@ -935,7 +1208,7 @@ function renderIconPicker(btn) {
         try {
           await fetch(`/api/icons/uploads/${encodeURIComponent(fname)}`, {
             method: 'DELETE',
-            headers: { 'X-GlassDeck-Request': '1' },
+            headers: { 'X-Tactil-Request': '1' },
           });
           state.uploadedIcons = state.uploadedIcons.filter((u) => u.filename !== fname);
           renderIconPicker(btn);
@@ -962,7 +1235,7 @@ function renderIconPicker(btn) {
       try {
         const resp = await fetch('/api/icons/upload', {
           method: 'POST',
-          headers: { 'X-GlassDeck-Request': '1' },
+          headers: { 'X-Tactil-Request': '1' },
           body: fd,
         });
         const data = await resp.json();
@@ -981,6 +1254,231 @@ function renderIconPicker(btn) {
 
 function renderActionSection(btn) {
   const sec = document.getElementById('actionSection');
+  if (btn.type === 'workflow') {
+    btn.workflow = btn.workflow || {
+      timeout_ms: 15000,
+      error_policy: 'continue_with_warning',
+      entry: 'n1',
+      nodes: {
+        n1: { kind: 'condition', expr: { op: 'eq', left: '{{state.obs.connected}}', right: true }, then: 'n2', else: 'n3' },
+        n2: { kind: 'action', action: { type: 'obs', mode: 'toggle_record' }, next: null },
+        n3: { kind: 'delay', delay_ms: 250, next: null },
+      },
+    };
+    const wf = btn.workflow;
+    const nodeIds = Object.keys(wf.nodes || {});
+    const traceMap = btn._lastWfTrace || {};
+
+    const nodeOptions = (selected) =>
+      `<option value="">(End)</option>` +
+      nodeIds.map((nid) => `<option value="${escapeHtml(nid)}" ${selected === nid ? 'selected' : ''}>${escapeHtml(nid)}</option>`).join('');
+
+    sec.innerHTML = `
+      <div class="section-header">
+        <span>DAG Workflow (${nodeIds.length} nodes)</span>
+        <div class="row" style="flex:0 0 auto;gap:4px;">
+          <button type="button" class="btn sm primary" id="wfDryRunBtn" title="Evaluate all branches without firing side effects">Dry-Run Debug</button>
+          <button type="button" class="btn sm" id="wfAddNodeBtn">+ Node</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="field">
+          <label>Entry Node</label>
+          <select id="wfEntrySelect">${nodeIds.map((nid) => `<option value="${escapeHtml(nid)}" ${wf.entry === nid ? 'selected' : ''}>${escapeHtml(nid)}</option>`).join('')}</select>
+        </div>
+        <div class="field">
+          <label>Error Policy</label>
+          <select id="wfPolicySelect">
+            <option value="abort" ${wf.error_policy === 'abort' ? 'selected' : ''}>Abort on Error</option>
+            <option value="continue_with_warning" ${wf.error_policy !== 'abort' ? 'selected' : ''}>Continue + Warning</option>
+          </select>
+        </div>
+      </div>
+      <div id="wfNodesList" class="panel-section" style="gap:8px;">
+        ${nodeIds
+          .map((nid) => {
+            const nd = wf.nodes[nid] || {};
+            const tr = traceMap[nid];
+            const trCls = tr ? `trace-${tr.status}` : '';
+            return `
+            <div class="wf-node-card ${trCls}" data-wf-node="${escapeHtml(nid)}">
+              <div class="row" style="justify-content:space-between;">
+                <strong style="font-family:var(--mono);font-size:12px;">${escapeHtml(nid)}</strong>
+                <div class="row" style="flex:0 0 auto;gap:4px;">
+                  <select data-wf-kind="${escapeHtml(nid)}" style="width:auto;padding:2px 6px;font-size:11.5px;">
+                    <option value="action" ${nd.kind === 'action' ? 'selected' : ''}>Action</option>
+                    <option value="condition" ${nd.kind === 'condition' ? 'selected' : ''}>If / Else</option>
+                    <option value="delay" ${nd.kind === 'delay' ? 'selected' : ''}>Delay</option>
+                    <option value="set_var" ${nd.kind === 'set_var' ? 'selected' : ''}>Set Var</option>
+                    <option value="loop" ${nd.kind === 'loop' ? 'selected' : ''}>Bounded Loop</option>
+                  </select>
+                  ${nodeIds.length > 1 ? `<button type="button" class="btn sm danger" data-wf-del="${escapeHtml(nid)}" style="padding:2px 6px;">✕</button>` : ''}
+                </div>
+              </div>
+              ${
+                nd.kind === 'condition'
+                  ? `
+                <div class="row">
+                  <input type="text" data-wf-f="left" data-nid="${escapeHtml(nid)}" placeholder="{{state.obs.connected}}" value="${escapeHtml(String(nd.expr?.left ?? ''))}" />
+                  <select data-wf-f="op" data-nid="${escapeHtml(nid)}" style="flex:0 0 74px;">
+                    ${['eq', 'neq', 'contains', 'gt', 'lt', 'truthy'].map((op) => `<option value="${op}" ${(nd.expr?.op || 'eq') === op ? 'selected' : ''}>${op}</option>`).join('')}
+                  </select>
+                  <input type="text" data-wf-f="right" data-nid="${escapeHtml(nid)}" placeholder="true" value="${escapeHtml(String(nd.expr?.right ?? ''))}" />
+                </div>
+                <div class="row">
+                  <div class="field"><label>Then →</label><select data-wf-edge="then" data-nid="${escapeHtml(nid)}">${nodeOptions(nd.then)}</select></div>
+                  <div class="field"><label>Else →</label><select data-wf-edge="else" data-nid="${escapeHtml(nid)}">${nodeOptions(nd.else)}</select></div>
+                </div>`
+                  : nd.kind === 'delay'
+                    ? `
+                <div class="row">
+                  <div class="field"><label>Delay (ms)</label><input type="number" data-wf-f="delay_ms" data-nid="${escapeHtml(nid)}" min="0" max="15000" value="${Number(nd.delay_ms ?? 250)}" /></div>
+                  <div class="field"><label>Next →</label><select data-wf-edge="next" data-nid="${escapeHtml(nid)}">${nodeOptions(nd.next)}</select></div>
+                </div>`
+                    : nd.kind === 'set_var'
+                      ? `
+                <div class="row">
+                  <input type="text" data-wf-f="var_name" data-nid="${escapeHtml(nid)}" placeholder="var name" value="${escapeHtml(nd.name || '')}" />
+                  <input type="text" data-wf-f="var_val" data-nid="${escapeHtml(nid)}" placeholder="value" value="${escapeHtml(String(nd.value ?? ''))}" />
+                </div>
+                <div class="field"><label>Next →</label><select data-wf-edge="next" data-nid="${escapeHtml(nid)}">${nodeOptions(nd.next)}</select></div>`
+                      : nd.kind === 'loop'
+                        ? `
+                <div class="row">
+                  <div class="field"><label>Max Iter (≤50)</label><input type="number" data-wf-f="max_iterations" data-nid="${escapeHtml(nid)}" min="1" max="50" value="${Number(nd.max_iterations ?? 5)}" /></div>
+                  <div class="field"><label>Delay (ms)</label><input type="number" data-wf-f="delay_ms" data-nid="${escapeHtml(nid)}" min="0" max="5000" value="${Number(nd.delay_ms ?? 250)}" /></div>
+                </div>
+                <div class="field"><label>Next →</label><select data-wf-edge="next" data-nid="${escapeHtml(nid)}">${nodeOptions(nd.next)}</select></div>`
+                        : `
+                <div class="row">
+                  <div class="field">
+                    <label>Action JSON / Type</label>
+                    <select data-wf-acttype="${escapeHtml(nid)}">
+                      ${['hotkey', 'media', 'mic', 'volume', 'obs', 'soundboard', 'window', 'webhook'].map((t) => `<option value="${t}" ${(nd.action?.type || 'hotkey') === t ? 'selected' : ''}>${t}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="field"><label>Next →</label><select data-wf-edge="next" data-nid="${escapeHtml(nid)}">${nodeOptions(nd.next)}</select></div>
+                </div>`
+              }
+              ${tr ? `<div class="wf-trace-row"><span>${escapeHtml(tr.detail || tr.status)}</span><span style="color:var(--text-muted);">${tr.duration_ms ?? 0}ms</span></div>` : ''}
+            </div>`;
+          })
+          .join('')}
+      </div>
+      <div id="wfDebugSummary" style="font-size:12px;color:var(--text-muted);"></div>
+    `;
+
+    document.getElementById('wfEntrySelect').addEventListener('change', (e) => { wf.entry = e.target.value; });
+    document.getElementById('wfPolicySelect').addEventListener('change', (e) => { wf.error_policy = e.target.value; });
+    document.getElementById('wfAddNodeBtn').addEventListener('click', () => {
+      pushUndoState();
+      let idx = nodeIds.length + 1;
+      while (wf.nodes[`n${idx}`]) idx++;
+      wf.nodes[`n${idx}`] = { kind: 'delay', delay_ms: 250, next: null };
+      renderActionSection(btn);
+    });
+    sec.querySelectorAll('[data-wf-del]').forEach((b) => {
+      b.addEventListener('click', () => {
+        pushUndoState();
+        const delId = b.dataset.wfDel;
+        delete wf.nodes[delId];
+        if (wf.entry === delId) wf.entry = Object.keys(wf.nodes)[0] || '';
+        Object.values(wf.nodes).forEach((n) => {
+          if (n.next === delId) n.next = null;
+          if (n.then === delId) n.then = null;
+          if (n.else === delId) n.else = null;
+        });
+        renderActionSection(btn);
+      });
+    });
+    sec.querySelectorAll('[data-wf-kind]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const nid = sel.dataset.wfKind;
+        const k = sel.value;
+        if (k === 'condition') wf.nodes[nid] = { kind: 'condition', expr: { op: 'eq', left: '{{state.obs.connected}}', right: true }, then: null, else: null };
+        else if (k === 'delay') wf.nodes[nid] = { kind: 'delay', delay_ms: 250, next: null };
+        else if (k === 'set_var') wf.nodes[nid] = { kind: 'set_var', scope: 'local', name: 'flag', value: '1', next: null };
+        else if (k === 'loop') wf.nodes[nid] = { kind: 'loop', max_iterations: 5, delay_ms: 200, next: null };
+        else wf.nodes[nid] = { kind: 'action', action: { type: 'media', mode: 'play_pause' }, next: null };
+        renderActionSection(btn);
+      });
+    });
+    sec.querySelectorAll('[data-wf-edge]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const nd = wf.nodes[sel.dataset.nid];
+        if (nd) nd[sel.dataset.wfEdge] = sel.value || null;
+      });
+    });
+    sec.querySelectorAll('[data-wf-acttype]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const nd = wf.nodes[sel.dataset.wfActtype];
+        if (nd) nd.action = defaultActionForType(sel.value);
+      });
+    });
+    sec.querySelectorAll('[data-wf-f]').forEach((inp) => {
+      const evt = inp.tagName === 'SELECT' ? 'change' : 'input';
+      inp.addEventListener(evt, () => {
+        const nd = wf.nodes[inp.dataset.nid];
+        if (!nd) return;
+        const f = inp.dataset.wfF;
+        if (f === 'left' || f === 'right' || f === 'op') {
+          nd.expr = nd.expr || { op: 'eq', left: '', right: '' };
+          nd.expr[f] = inp.value;
+        } else if (f === 'delay_ms' || f === 'max_iterations') {
+          nd[f] = Number(inp.value) || 0;
+        } else if (f === 'var_name') {
+          nd.name = inp.value;
+        } else if (f === 'var_val') {
+          nd.value = inp.value;
+        }
+      });
+    });
+    document.getElementById('wfDryRunBtn').addEventListener('click', async () => {
+      try {
+        const resp = await fetch('/api/workflows/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Tactil-Request': '1' },
+          body: JSON.stringify({ workflow: wf, dry_run: true }),
+        });
+        const data = await resp.json();
+        const tMap = {};
+        (data.trace || []).forEach((item) => { tMap[item.node_id] = item; });
+        btn._lastWfTrace = tMap;
+        renderActionSection(btn);
+        const sumEl = document.getElementById('wfDebugSummary');
+        if (sumEl) {
+          sumEl.textContent = data.ok
+            ? `Dry-Run passed: ${data.steps_run} node(s) evaluated in ${data.duration_ms}ms (no side effects fired).`
+            : `Validation / Dry-Run Error: ${data.error}`;
+          sumEl.style.color = data.ok ? '#86efac' : '#fca5a5';
+        }
+      } catch {
+        showToast('Dry-run debugger failed', true);
+      }
+    });
+    return;
+  }
+
+  if (btn.type === 'encoder') {
+    btn.step_up_action = btn.step_up_action || { type: 'volume', mode: 'up', step: 4 };
+    btn.step_down_action = btn.step_down_action || { type: 'volume', mode: 'down', step: 4 };
+    btn.press_action = btn.press_action || { type: 'volume', mode: 'toggle_mute' };
+    sec.innerHTML = `
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0;">
+        Maps to rotary detents on hardware dials and degrades cleanly into a <strong>− / Tap / +</strong> split tile on touch screens.
+      </p>
+      <div id="encUpMount" class="panel-section"></div>
+      <div class="divider"></div>
+      <div id="encDownMount" class="panel-section"></div>
+      <div class="divider"></div>
+      <div id="encPressMount" class="panel-section"></div>
+    `;
+    renderSingleActionEditor(document.getElementById('encUpMount'), btn.step_up_action, 'Clockwise / + Action', (u) => { btn.step_up_action = u; });
+    renderSingleActionEditor(document.getElementById('encDownMount'), btn.step_down_action, 'Counter-Clockwise / − Action', (u) => { btn.step_down_action = u; });
+    renderSingleActionEditor(document.getElementById('encPressMount'), btn.press_action, 'Center Press Action', (u) => { btn.press_action = u; });
+    return;
+  }
+
   if (btn.type === 'folder') {
     sec.innerHTML = `
       <p style="font-size:13px;color:var(--text-muted);margin:0;">
@@ -1142,6 +1640,7 @@ function renderSingleActionEditor(container, action, heading, onChange) {
     ['webhook', 'Local HTTP Webhook'],
     ['system', 'System Control (Lock PC)'],
     ['profile', 'Switch Deck Profile'],
+    ['plugin', 'Sandboxed Plugin Action'],
   ];
 
   container.innerHTML = `
@@ -1182,6 +1681,7 @@ function defaultActionForType(type) {
     case 'webhook': return { type: 'webhook', url: 'http://192.168.1.', method: 'POST', headers: {}, body: '' };
     case 'system': return { type: 'system', mode: 'lock_pc' };
     case 'profile': return { type: 'profile', profile_id: state.config.profiles[0]?.id || '' };
+    case 'plugin': return { type: 'plugin', plugin_id: state.plugins?.[0]?.id || 'hello_sandbox', command: 'greet', params: {} };
     case 'app_volume': return { type: 'app_volume', app: '__active__', mode: 'up', step: 10, level: 50 };
     case 'soundboard': return { type: 'soundboard', mode: 'play', filename: state.soundClips[0]?.filename || '', volume: 1.0, device: '', also_monitor: false, stop_previous: false };
     case 'obs': return { type: 'obs', mode: 'toggle_record', scene_name: '', source_name: '', input_name: '' };
@@ -1597,6 +2097,26 @@ function renderActionFields(container, action) {
           <label>Volume Gain (${Math.round((action.volume ?? 1.0) * 100)}%)</label>
           <input type="range" data-f="volume" min="0.1" max="1.8" step="0.05" value="${action.volume ?? 1.0}" />
         </div>
+        <div class="row">
+          <div class="field">
+            <label>Fade In (ms)</label>
+            <input type="number" data-f="fade_in_ms" min="0" max="5000" step="25" value="${action.fade_in_ms ?? 0}" />
+          </div>
+          <div class="field">
+            <label>Fade Out (ms)</label>
+            <input type="number" data-f="fade_out_ms" min="0" max="5000" step="25" value="${action.fade_out_ms ?? 0}" />
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label>Duck Apps (comma-separated)</label>
+            <input type="text" data-f="duck_apps" placeholder="e.g. Spotify.exe, chrome.exe" value="${escapeHtml(Array.isArray(action.duck_apps) ? action.duck_apps.join(', ') : (action.duck_apps || ''))}" />
+          </div>
+          <div class="field" style="flex:0 0 92px;">
+            <label>Duck To (%)</label>
+            <input type="number" data-f="duck_pct" min="5" max="95" value="${action.duck_pct ?? 35}" />
+          </div>
+        </div>
         <label class="checkbox-row">
           <input type="checkbox" data-f="also_monitor" ${action.also_monitor ? 'checked' : ''} />
           <span>Also play on Default Speakers (monitor)</span>
@@ -1620,7 +2140,7 @@ function renderActionFields(container, action) {
         try {
           const resp = await fetch('/api/soundboard/upload', {
             method: 'POST',
-            headers: { 'X-GlassDeck-Request': '1' },
+            headers: { 'X-Tactil-Request': '1' },
             body: fd,
           });
           const data = await resp.json();
@@ -1697,6 +2217,28 @@ function renderActionFields(container, action) {
       </div>
     `;
     bindSimpleFields(container, action);
+    return;
+  }
+
+  if (t === 'plugin') {
+    const plugs = state.plugins || [];
+    const selPlug = plugs.find((p) => p.id === action.plugin_id) || plugs[0];
+    const acts = selPlug?.actions || [{ id: 'greet', label: 'Greet' }];
+    container.innerHTML = `
+      <div class="field">
+        <label>Sandboxed Plugin</label>
+        <select data-f="plugin_id">
+          ${plugs.map((p) => `<option value="${escapeHtml(p.id)}" ${action.plugin_id === p.id ? 'selected' : ''}>${escapeHtml(p.name)} (${escapeHtml(p.status)})</option>`).join('') || '<option value="hello_sandbox">hello_sandbox</option>'}
+        </select>
+      </div>
+      <div class="field">
+        <label>Plugin Command</label>
+        <select data-f="command">
+          ${acts.map((a) => `<option value="${escapeHtml(a.id)}" ${action.command === a.id ? 'selected' : ''}>${escapeHtml(a.label || a.id)}</option>`).join('')}
+        </select>
+      </div>
+    `;
+    bindSimpleFields(container, action, () => renderActionFields(container, action));
     return;
   }
 
@@ -1818,6 +2360,7 @@ els.profileList.addEventListener('click', (e) => {
 });
 
 els.addProfileBtn.addEventListener('click', () => {
+  pushUndoState();
   const newProf = {
     id: uid('prof'),
     name: `Profile ${state.config.profiles.length + 1}`,
@@ -1851,6 +2394,27 @@ function openPresetModal() {
 
 els.presetModalBtn.addEventListener('click', openPresetModal);
 els.closePresetModalBtn.addEventListener('click', () => els.presetModal.classList.add('hidden'));
+if (els.copyAiPromptBtn) {
+  els.copyAiPromptBtn.addEventListener('click', async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(AI_PROFILE_PROMPT);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = AI_PROFILE_PROMPT;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      showToast('AI Prompt copied! Paste into ChatGPT/Claude/Gemini, then Import JSON.');
+    } catch {
+      showToast('Could not access clipboard', true);
+    }
+  });
+}
 els.presetModal.addEventListener('click', (e) => {
   if (e.target === els.presetModal) els.presetModal.classList.add('hidden');
 });
@@ -1859,6 +2423,7 @@ els.presetGallery.addEventListener('click', async (e) => {
   if (!card) return;
   const preset = PRESET_PROFILES.find((p) => p.key === card.dataset.presetKey);
   if (!preset) return;
+  pushUndoState();
   const newProf = preset.build();
   state.config.profiles.push(newProf);
   state.profileId = newProf.id;
@@ -1983,6 +2548,7 @@ els.refreshAppsBtn.addEventListener('click', refreshRunningApps);
 
 els.deleteProfileBtn.addEventListener('click', () => {
   if (state.config.profiles.length <= 1) return;
+  pushUndoState();
   state.config.profiles = state.config.profiles.filter((p) => p.id !== state.profileId);
   state.profileId = state.config.profiles[0].id;
   state.pageIndex = 0;
@@ -1998,6 +2564,7 @@ els.pageList.addEventListener('click', (e) => {
     e.stopPropagation();
     const prof = getProfile();
     if (prof.pages.length <= 1) return;
+    pushUndoState();
     prof.pages.splice(Number(delBtn.dataset.delPage), 1);
     state.pageIndex = Math.max(0, Math.min(state.pageIndex, prof.pages.length - 1));
     state.folderStack = [];
@@ -2014,6 +2581,7 @@ els.pageList.addEventListener('click', (e) => {
 });
 
 els.addPageBtn.addEventListener('click', () => {
+  pushUndoState();
   const prof = getProfile();
   prof.pages.push({ id: uid('page'), name: `Page ${prof.pages.length + 1}`, buttons: {} });
   state.pageIndex = prof.pages.length - 1;
@@ -2049,6 +2617,7 @@ els.openFolderBtn.addEventListener('click', () => {
 
 els.clearSlotBtn.addEventListener('click', () => {
   if (state.selectedSlot === null) return;
+  pushUndoState();
   delete getActiveButtonsMap()[String(state.selectedSlot)];
   state.selectedSlot = null;
   renderPreview();
@@ -2063,7 +2632,7 @@ els.testActionBtn.addEventListener('click', async () => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-GlassDeck-Request': '1',
+        'X-Tactil-Request': '1',
       },
       body: JSON.stringify({ button: btn }),
     });
@@ -2105,23 +2674,46 @@ els.exportBtn.addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(state.config, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `glassdeck-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `tactil-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
+});
+
+let pendingImportData = null;
+
+function closeImportModal() {
+  pendingImportData = null;
+  els.importModal.classList.add('hidden');
+}
+
+els.closeImportModalBtn.addEventListener('click', closeImportModal);
+els.importModal.addEventListener('click', (e) => {
+  if (e.target === els.importModal) closeImportModal();
 });
 
 els.importBtn.addEventListener('click', () => els.importFileInput.click());
 els.importFileInput.addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
+  e.target.value = '';
   if (!file) return;
   try {
-    const parsed = JSON.parse(await file.text());
-    if (!Array.isArray(parsed.profiles)) throw new Error('Invalid GlassDeck JSON');
+    const raw = JSON.parse(await file.text());
+    let parsed = raw;
+    // Also support importing a single profile object directly
+    if (!Array.isArray(parsed.profiles) && Array.isArray(parsed.pages)) {
+      parsed = { version: 1, profiles: [parsed] };
+    }
+    if (!Array.isArray(parsed.profiles) || parsed.profiles.length === 0) {
+      throw new Error('Invalid Tactil JSON (no profiles found)');
+    }
 
-    // Inspect imported JSON for potentially dangerous executable actions before saving
+    // Count pages, tiles, and inspect for executable actions
+    let pageCount = 0;
+    let tileCount = 0;
     let shellCount = 0;
     let launchCount = 0;
     let webhookCount = 0;
+
     const scanAction = (act) => {
       if (!act || typeof act !== 'object') return;
       const t = String(act.type || '').toLowerCase();
@@ -2136,38 +2728,91 @@ els.importFileInput.addEventListener('change', async (e) => {
       if (!map || typeof map !== 'object') return;
       Object.values(map).forEach((b) => {
         if (!b || typeof b !== 'object') return;
+        tileCount++;
         scanAction(b.action);
         scanAction(b.off_action);
         if (b.type === 'folder' && b.folder?.buttons) scanButtons(b.folder.buttons);
       });
     };
-    parsed.profiles.forEach((p) => (p.pages || []).forEach((pg) => scanButtons(pg.buttons)));
+
+    parsed.profiles.forEach((p) => {
+      const pgs = p.pages || [];
+      pageCount += pgs.length;
+      pgs.forEach((pg) => scanButtons(pg.buttons));
+    });
+
+    const profNames = parsed.profiles.map((p) => p.name || 'Unnamed').slice(0, 6);
+    const moreText = parsed.profiles.length > 6 ? ` +${parsed.profiles.length - 6} more` : '';
+    els.importSummaryBox.innerHTML = `
+      <div><strong>${escapeHtml(file.name)}</strong></div>
+      <div style="color:var(--text-muted);margin-top:4px;">
+        ${parsed.profiles.length} profile${parsed.profiles.length === 1 ? '' : 's'} · ${pageCount} page${pageCount === 1 ? '' : 's'} · ${tileCount} tile${tileCount === 1 ? '' : 's'}
+      </div>
+      <div style="margin-top:4px;font-size:12px;">${escapeHtml(profNames.join(', ') + moreText)}</div>
+    `;
 
     if (shellCount + launchCount + webhookCount > 0) {
       const parts = [];
       if (shellCount) parts.push(`${shellCount} shell command(s)`);
       if (launchCount) parts.push(`${launchCount} app launch action(s)`);
       if (webhookCount) parts.push(`${webhookCount} HTTP webhook(s)`);
-      const ok = window.confirm(
-        `Security Notice: This JSON file contains ${parts.join(', ')}.\n\nOnly import deck backups from sources you trust. Continue importing?`
-      );
-      if (!ok) {
-        e.target.value = '';
-        return;
-      }
+      els.importSecurityWarn.textContent = `Security Notice: Contains ${parts.join(', ')}. Only import backups from sources you trust.`;
+      els.importSecurityWarn.classList.remove('hidden');
+    } else {
+      els.importSecurityWarn.classList.add('hidden');
     }
 
-    state.config = parsed;
-    state.profileId = state.config.profiles[0]?.id || null;
-    state.pageIndex = 0;
-    state.folderStack = [];
-    state.selectedSlot = null;
-    await saveConfig(false);
-    renderAll();
+    pendingImportData = parsed;
+    els.importModal.classList.remove('hidden');
   } catch (err) {
     showToast(err.message || 'Import failed', true);
   }
-  e.target.value = '';
+});
+
+els.importMergeBtn.addEventListener('click', async () => {
+  if (!pendingImportData) return;
+  try {
+    await fetch('/api/snapshots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Tactil-Request': '1' },
+      body: JSON.stringify({ label: 'Pre-Import Backup (Merge)' }),
+    });
+  } catch {}
+  pushUndoState();
+  const importedProfiles = pendingImportData.profiles.map((p) => deepCloneProfile(p, p.name || 'Imported Profile'));
+  state.config.profiles = state.config.profiles || [];
+  state.config.profiles.push(...importedProfiles);
+  state.profileId = importedProfiles[0]?.id || state.profileId;
+  state.pageIndex = 0;
+  state.folderStack = [];
+  state.selectedSlot = null;
+  closeImportModal();
+  await saveConfig(true);
+  renderAll();
+  showToast(`Added ${importedProfiles.length} profile${importedProfiles.length === 1 ? '' : 's'} to your deck`);
+});
+
+els.importReplaceBtn.addEventListener('click', async () => {
+  if (!pendingImportData) return;
+  try {
+    await fetch('/api/snapshots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Tactil-Request': '1' },
+      body: JSON.stringify({ label: 'Pre-Import Backup (Replace)' }),
+    });
+  } catch {}
+  pushUndoState();
+  const preservedSettings = state.config?.settings || {};
+  state.config = pendingImportData;
+  state.config.settings = { ...preservedSettings, ...(state.config.settings || {}) };
+  state.profileId = state.config.profiles[0]?.id || null;
+  state.pageIndex = 0;
+  state.folderStack = [];
+  state.selectedSlot = null;
+  closeImportModal();
+  await saveConfig(true);
+  renderAll();
+  showToast('Replaced configuration from JSON');
 });
 
 // Pair QR Modal
@@ -2191,7 +2836,7 @@ async function regeneratePin(revoke) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-GlassDeck-Request': '1',
+      'X-Tactil-Request': '1',
     },
     body: JSON.stringify({ revoke_tokens: revoke }),
   });
@@ -2293,6 +2938,12 @@ els.updateModalBtn.addEventListener('click', () => {
   els.updateModal.classList.remove('hidden');
   runUpdateCheck();
 });
+if (els.appVersionPill) {
+  els.appVersionPill.addEventListener('click', () => {
+    els.updateModal.classList.remove('hidden');
+    runUpdateCheck();
+  });
+}
 els.closeUpdateModalBtn.addEventListener('click', () => els.updateModal.classList.add('hidden'));
 els.updateModal.addEventListener('click', (e) => {
   if (e.target === els.updateModal) els.updateModal.classList.add('hidden');
@@ -2305,7 +2956,7 @@ els.pullUpdateBtn.addEventListener('click', async () => {
   try {
     const resp = await fetch('/api/updates/apply', {
       method: 'POST',
-      headers: { 'X-GlassDeck-Request': '1' },
+      headers: { 'X-Tactil-Request': '1' },
     });
     const data = await resp.json();
     if (!resp.ok || data.ok === false) {
@@ -2573,6 +3224,7 @@ window.addEventListener('pointerup', (e) => {
         renderPreview();
         showToast(`${targetPage.name || `Page ${targetPageIdx + 1}`} is full`, true);
       } else {
+        pushUndoState();
         targetPage.buttons[String(freeSlot)] = draggedBtn;
         delete liveMap[String(srcSlot)];
         state.selectedSlot = null;
@@ -2585,6 +3237,9 @@ window.addEventListener('pointerup', (e) => {
   }
 
   // Commit the live-reflowed grid back to the active buttons map
+  if (targetSlot !== srcSlot) {
+    pushUndoState();
+  }
   const liveMap = getActiveButtonsMap();
   Object.keys(liveMap).forEach((k) => delete liveMap[k]);
   Object.entries(workingMap || {}).forEach(([k, v]) => {
@@ -2791,6 +3446,7 @@ els.pageList.addEventListener('contextmenu', (e) => {
     {
       label: 'Duplicate Page',
       onClick: () => {
+        pushUndoState();
         const copy = deepClonePage(page, `${page.name || `Page ${idx + 1}`} Copy`);
         prof.pages.splice(idx + 1, 0, copy);
         state.pageIndex = idx + 1;
@@ -2831,6 +3487,7 @@ els.pageList.addEventListener('contextmenu', (e) => {
       label: 'Clear All Tiles',
       danger: true,
       onClick: () => {
+        pushUndoState();
         page.buttons = {};
         if (state.pageIndex === idx) state.selectedSlot = null;
         renderAll();
@@ -2844,6 +3501,7 @@ els.pageList.addEventListener('contextmenu', (e) => {
       disabled: prof.pages.length <= 1,
       onClick: () => {
         if (prof.pages.length <= 1) return;
+        pushUndoState();
         const removed = prof.pages.splice(idx, 1)[0];
         state.pageIndex = Math.max(0, Math.min(state.pageIndex, prof.pages.length - 1));
         state.folderStack = [];
@@ -2878,6 +3536,7 @@ els.profileList.addEventListener('contextmenu', (e) => {
     {
       label: 'Duplicate Profile',
       onClick: () => {
+        pushUndoState();
         const copy = deepCloneProfile(prof, `${prof.name || 'Profile'} Copy`);
         state.config.profiles.splice(idx + 1, 0, copy);
         state.profileId = copy.id;
@@ -2928,6 +3587,7 @@ els.profileList.addEventListener('contextmenu', (e) => {
       disabled: state.config.profiles.length <= 1,
       onClick: () => {
         if (state.config.profiles.length <= 1) return;
+        pushUndoState();
         state.config.profiles.splice(idx, 1);
         if (state.profileId === profId) {
           state.profileId = state.config.profiles[0].id;
@@ -2959,6 +3619,7 @@ els.previewGrid.addEventListener('contextmenu', (e) => {
       {
         label: 'Create New Button',
         onClick: () => {
+          pushUndoState();
           map[String(slot)] = createEmptyButton();
           state.selectedSlot = slot;
           renderPreview();
@@ -2971,6 +3632,7 @@ els.previewGrid.addEventListener('contextmenu', (e) => {
         disabled: !state.clipboardButton,
         onClick: () => {
           if (!state.clipboardButton) return;
+          pushUndoState();
           map[String(slot)] = deepCloneButton(state.clipboardButton);
           state.selectedSlot = slot;
           renderPreview();
@@ -3019,6 +3681,26 @@ els.previewGrid.addEventListener('contextmenu', (e) => {
     },
   ];
 
+  if (btn.type === 'encoder') {
+    btn.step_up_action = btn.step_up_action || { type: 'volume', mode: 'up', step: 4 };
+    btn.step_down_action = btn.step_down_action || { type: 'volume', mode: 'down', step: 4 };
+    btn.press_action = btn.press_action || { type: 'volume', mode: 'toggle_mute' };
+    sec.innerHTML = `
+      <p style="font-size:12.5px;color:var(--text-muted);margin:0;">
+        Maps to rotary detents on hardware dials and degrades cleanly into a <strong>− / Tap / +</strong> split tile on touch screens.
+      </p>
+      <div id="encUpMount" class="panel-section"></div>
+      <div class="divider"></div>
+      <div id="encDownMount" class="panel-section"></div>
+      <div class="divider"></div>
+      <div id="encPressMount" class="panel-section"></div>
+    `;
+    renderSingleActionEditor(document.getElementById('encUpMount'), btn.step_up_action, 'Clockwise / + Action', (u) => { btn.step_up_action = u; });
+    renderSingleActionEditor(document.getElementById('encDownMount'), btn.step_down_action, 'Counter-Clockwise / − Action', (u) => { btn.step_down_action = u; });
+    renderSingleActionEditor(document.getElementById('encPressMount'), btn.press_action, 'Center Press Action', (u) => { btn.press_action = u; });
+    return;
+  }
+
   if (btn.type === 'folder') {
     menuItems.push({
       label: 'Open Folder',
@@ -3033,7 +3715,7 @@ els.previewGrid.addEventListener('contextmenu', (e) => {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-GlassDeck-Request': '1',
+              'X-Tactil-Request': '1',
             },
             body: JSON.stringify({ button: btn }),
           });
@@ -3060,6 +3742,7 @@ els.previewGrid.addEventListener('contextmenu', (e) => {
       disabled: nextEmptySlot === -1,
       onClick: () => {
         if (nextEmptySlot === -1) return;
+        pushUndoState();
         map[String(nextEmptySlot)] = deepCloneButton(btn);
         state.selectedSlot = nextEmptySlot;
         renderPreview();
@@ -3073,6 +3756,7 @@ els.previewGrid.addEventListener('contextmenu', (e) => {
       disabled: !state.clipboardButton,
       onClick: () => {
         if (!state.clipboardButton) return;
+        pushUndoState();
         map[String(slot)] = deepCloneButton(state.clipboardButton);
         state.selectedSlot = slot;
         renderPreview();
@@ -3086,6 +3770,7 @@ els.previewGrid.addEventListener('contextmenu', (e) => {
       label: 'Delete Tile',
       danger: true,
       onClick: () => {
+        pushUndoState();
         delete map[String(slot)];
         if (state.selectedSlot === slot) state.selectedSlot = null;
         renderPreview();
@@ -3098,5 +3783,670 @@ els.previewGrid.addEventListener('contextmenu', (e) => {
 
   openContextMenu(e.clientX, e.clientY, menuItems);
 });
+
+// ---------- Undo / Redo History Stack (50 steps) ----------
+
+const historyStack = {
+  undo: [],
+  redo: [],
+  max: 50,
+};
+
+function updateUndoButtons() {
+  if (els.undoBtn) els.undoBtn.disabled = historyStack.undo.length === 0;
+  if (els.redoBtn) els.redoBtn.disabled = historyStack.redo.length === 0;
+}
+
+function pushUndoState() {
+  if (!state.config) return;
+  historyStack.undo.push(JSON.stringify(state.config));
+  if (historyStack.undo.length > historyStack.max) historyStack.undo.shift();
+  historyStack.redo = [];
+  updateUndoButtons();
+}
+
+async function performUndo() {
+  if (!historyStack.undo.length || !state.config) return;
+  historyStack.redo.push(JSON.stringify(state.config));
+  state.config = JSON.parse(historyStack.undo.pop());
+  if (!state.config.profiles.some((p) => p.id === state.profileId)) {
+    state.profileId = state.config.profiles[0]?.id || null;
+    state.pageIndex = 0;
+  }
+  state.folderStack = [];
+  state.selectedSlot = null;
+  updateUndoButtons();
+  renderAll();
+  await saveConfig(true);
+  showToast('Undone');
+}
+
+async function performRedo() {
+  if (!historyStack.redo.length || !state.config) return;
+  historyStack.undo.push(JSON.stringify(state.config));
+  state.config = JSON.parse(historyStack.redo.pop());
+  if (!state.config.profiles.some((p) => p.id === state.profileId)) {
+    state.profileId = state.config.profiles[0]?.id || null;
+    state.pageIndex = 0;
+  }
+  state.folderStack = [];
+  state.selectedSlot = null;
+  updateUndoButtons();
+  renderAll();
+  await saveConfig(true);
+  showToast('Redone');
+}
+
+if (els.undoBtn) els.undoBtn.addEventListener('click', performUndo);
+if (els.redoBtn) els.redoBtn.addEventListener('click', performRedo);
+
+// ---------- Command Palette (Ctrl+K Jump-to-Key) ----------
+
+let cmdMatches = [];
+let cmdActiveIdx = 0;
+
+function buildCommandIndex() {
+  const items = [];
+  const profiles = state.config?.profiles || [];
+  profiles.forEach((prof) => {
+    items.push({
+      kind: 'Profile',
+      title: prof.name || 'Profile',
+      sub: `${prof.cols}×${prof.rows} · ${(prof.pages || []).length} page(s)`,
+      search: `profile ${prof.name || ''}`.toLowerCase(),
+      run: () => {
+        state.profileId = prof.id;
+        state.pageIndex = 0;
+        state.folderStack = [];
+        state.selectedSlot = null;
+        renderAll();
+      },
+    });
+    (prof.pages || []).forEach((pg, pageIdx) => {
+      Object.entries(pg.buttons || {}).forEach(([slotKey, btn]) => {
+        if (!btn) return;
+        const keysStr = Array.isArray(btn.action?.keys) ? btn.action.keys.join('+') : '';
+        const actType = btn.type === 'widget' ? btn.widget_kind : (btn.action?.type || btn.type);
+        items.push({
+          kind: 'Tile',
+          title: btn.label || `Slot #${Number(slotKey) + 1}`,
+          sub: `${prof.name} / ${pg.name || `Page ${pageIdx + 1}`} · #${Number(slotKey) + 1}${keysStr ? ` · ${keysStr}` : ''}`,
+          search: `${btn.label || ''} ${btn.active_label || ''} ${prof.name || ''} ${pg.name || ''} ${actType || ''} ${keysStr}`.toLowerCase(),
+          run: () => {
+            state.profileId = prof.id;
+            state.pageIndex = pageIdx;
+            state.folderStack = [];
+            state.selectedSlot = Number(slotKey);
+            renderAll();
+            const el = els.previewGrid.querySelector(`.deck-key[data-slot="${slotKey}"]`);
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              el.classList.remove('spotlight-pulse');
+              void el.offsetWidth;
+              el.classList.add('spotlight-pulse');
+            }
+          },
+        });
+      });
+    });
+  });
+  return items;
+}
+
+function renderCommandPalette() {
+  const q = (els.cmdPaletteInput.value || '').trim().toLowerCase();
+  const all = buildCommandIndex();
+  cmdMatches = q ? all.filter((it) => q.split(/\s+/).every((tok) => it.search.includes(tok))) : all.slice(0, 24);
+  cmdActiveIdx = Math.min(cmdActiveIdx, Math.max(0, cmdMatches.length - 1));
+
+  if (!cmdMatches.length) {
+    els.cmdPaletteList.innerHTML = '<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:13px;">No matching profiles or tiles</div>';
+    return;
+  }
+
+  els.cmdPaletteList.innerHTML = cmdMatches
+    .slice(0, 30)
+    .map(
+      (it, idx) => `
+      <button type="button" class="cmd-item ${idx === cmdActiveIdx ? 'active' : ''}" data-cmd-idx="${idx}">
+        <span><strong>${escapeHtml(it.title)}</strong></span>
+        <span class="cmd-item-sub">${escapeHtml(it.sub)}</span>
+      </button>`
+    )
+    .join('');
+}
+
+function openCommandPalette() {
+  els.cmdPaletteInput.value = '';
+  cmdActiveIdx = 0;
+  els.cmdPaletteModal.classList.remove('hidden');
+  renderCommandPalette();
+  els.cmdPaletteInput.focus();
+}
+
+function closeCommandPalette() {
+  els.cmdPaletteModal.classList.add('hidden');
+}
+
+if (els.cmdPaletteBtn) els.cmdPaletteBtn.addEventListener('click', openCommandPalette);
+if (els.cmdPaletteModal) {
+  els.cmdPaletteModal.addEventListener('click', (e) => {
+    if (e.target === els.cmdPaletteModal) closeCommandPalette();
+  });
+  els.cmdPaletteInput.addEventListener('input', () => {
+    cmdActiveIdx = 0;
+    renderCommandPalette();
+  });
+  els.cmdPaletteInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeCommandPalette();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (cmdMatches.length) cmdActiveIdx = (cmdActiveIdx + 1) % Math.min(30, cmdMatches.length);
+      renderCommandPalette();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = Math.min(30, cmdMatches.length);
+      if (n) cmdActiveIdx = (cmdActiveIdx - 1 + n) % n;
+      renderCommandPalette();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = cmdMatches[cmdActiveIdx];
+      closeCommandPalette();
+      if (chosen) chosen.run();
+    }
+  });
+  els.cmdPaletteList.addEventListener('click', (e) => {
+    const row = e.target.closest('[data-cmd-idx]');
+    if (!row) return;
+    const chosen = cmdMatches[Number(row.dataset.cmdIdx)];
+    closeCommandPalette();
+    if (chosen) chosen.run();
+  });
+}
+
+// Global keyboard shortcuts: Ctrl+K (Command Palette), Ctrl+Z (Undo), Ctrl+Y / Ctrl+Shift+Z (Redo)
+window.addEventListener('keydown', (e) => {
+  if (state.recordingHotkey) return;
+  const tag = (document.activeElement?.tagName || '').toLowerCase();
+  const isEditingText = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (els.cmdPaletteModal.classList.contains('hidden')) openCommandPalette();
+    else closeCommandPalette();
+    return;
+  }
+
+  if (isEditingText) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+    e.preventDefault();
+    performUndo();
+  } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+    e.preventDefault();
+    performRedo();
+  }
+});
+
+// ---------- Windows DPAPI Secrets Vault Modal ----------
+
+async function refreshVaultKeys() {
+  if (!els.vaultKeyList) return;
+  try {
+    const resp = await fetch('/api/vault/keys');
+    const data = await resp.json();
+    const keys = data.keys || [];
+    if (!keys.length) {
+      els.vaultKeyList.innerHTML = '<span style="font-size:12px;color:var(--text-muted);padding:8px;">No secrets stored yet. Add a token or password above.</span>';
+      return;
+    }
+    els.vaultKeyList.innerHTML = keys
+      .map(
+        (k) => `
+        <div class="app-icon-row" style="cursor:default;">
+          <span style="font-family:var(--mono);font-size:12px;">{{secret:${escapeHtml(k)}}}</span>
+          <div class="row" style="flex:0 0 auto;gap:4px;">
+            <button type="button" class="btn sm" data-vault-copy="${escapeHtml(k)}">Copy Ref</button>
+            <button type="button" class="btn sm danger" data-vault-del="${escapeHtml(k)}">✕</button>
+          </div>
+        </div>`
+      )
+      .join('');
+  } catch {
+    els.vaultKeyList.innerHTML = '<span style="font-size:12px;color:#fca5a5;padding:8px;">Could not load vault</span>';
+  }
+}
+
+if (els.vaultModalBtn) {
+  els.vaultModalBtn.addEventListener('click', () => {
+    els.vaultModal.classList.remove('hidden');
+    refreshVaultKeys();
+  });
+  els.closeVaultModalBtn.addEventListener('click', () => els.vaultModal.classList.add('hidden'));
+  els.vaultModal.addEventListener('click', (e) => {
+    if (e.target === els.vaultModal) els.vaultModal.classList.add('hidden');
+  });
+  els.vaultAddBtn.addEventListener('click', async () => {
+    const name = els.vaultKeyInput.value.trim();
+    const value = els.vaultValInput.value;
+    if (!name || !value) {
+      showToast('Enter both a secret name and value', true);
+      return;
+    }
+    try {
+      const resp = await fetch('/api/vault/set', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Tactil-Request': '1' },
+        body: JSON.stringify({ name, value }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.detail || 'Save failed');
+      els.vaultKeyInput.value = '';
+      els.vaultValInput.value = '';
+      showToast(`Saved secret "{{secret:${name}}}" in Windows DPAPI vault`);
+      refreshVaultKeys();
+    } catch (err) {
+      showToast(err.message || 'Could not save secret', true);
+    }
+  });
+  els.vaultKeyList.addEventListener('click', async (e) => {
+    const copyBtn = e.target.closest('[data-vault-copy]');
+    if (copyBtn) {
+      const ref = `{{secret:${copyBtn.dataset.vaultCopy}}}`;
+      try { await navigator.clipboard.writeText(ref); } catch {}
+      showToast(`Copied ${ref}`);
+      return;
+    }
+    const delBtn = e.target.closest('[data-vault-del]');
+    if (delBtn) {
+      const name = delBtn.dataset.vaultDel;
+      await fetch(`/api/vault/${encodeURIComponent(name)}`, {
+        method: 'DELETE',
+        headers: { 'X-Tactil-Request': '1' },
+      });
+      showToast(`Deleted secret "${name}"`);
+      refreshVaultKeys();
+    }
+  });
+}
+
+// ---------- Templates & Global Dock Bar Modal ----------
+
+function renderStudioModal() {
+  if (!state.config) return;
+  state.config.templates = state.config.templates || [];
+  state.config.global_layers = state.config.global_layers || [];
+
+  els.templateList.innerHTML = state.config.templates.length
+    ? state.config.templates
+        .map(
+          (t) => `
+          <div class="wf-node-card" data-tpl-id="${escapeHtml(t.id)}">
+            <div class="row">
+              <input type="text" data-tpl-f="name" value="${escapeHtml(t.name || 'Template')}" style="font-weight:600;" />
+              <input type="color" data-tpl-f="color" value="${escapeHtml(t.color || '#1e293b')}" title="Base Color" style="padding:2px;height:30px;flex:0 0 42px;" />
+              <input type="color" data-tpl-f="active_color" value="${escapeHtml(t.active_color || '#dc2626')}" title="Active Color" style="padding:2px;height:30px;flex:0 0 42px;" />
+              <input type="color" data-tpl-f="text_color" value="${escapeHtml(t.text_color || '#ffffff')}" title="Text Color" style="padding:2px;height:30px;flex:0 0 42px;" />
+              <button type="button" class="btn sm danger" data-tpl-del="${escapeHtml(t.id)}" style="flex:0 0 auto;">✕</button>
+            </div>
+          </div>`
+        )
+        .join('')
+    : '<span style="font-size:12px;color:var(--text-muted);">No key templates yet. Click + New Template above.</span>';
+
+  els.templateList.querySelectorAll('[data-tpl-id]').forEach((card) => {
+    const tid = card.dataset.tplId;
+    const tpl = state.config.templates.find((t) => t.id === tid);
+    if (!tpl) return;
+    card.querySelectorAll('[data-tpl-f]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        tpl[inp.dataset.tplF] = inp.value;
+        renderPreview();
+      });
+      inp.addEventListener('change', () => saveConfig(true));
+    });
+  });
+
+  els.templateList.querySelectorAll('[data-tpl-del]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      pushUndoState();
+      const tid = btn.dataset.tplDel;
+      state.config.templates = state.config.templates.filter((t) => t.id !== tid);
+      renderStudioModal();
+      renderPreview();
+      saveConfig(true);
+    });
+  });
+
+  let dock = state.config.global_layers[0];
+  if (!dock) {
+    dock = { id: 'layer_global_dock', name: 'Global Dock Bar', anchor: 'bottom', enabled: false, excluded_profiles: [], buttons: {} };
+    state.config.global_layers.push(dock);
+  }
+  els.globalDockEnabledInput.checked = Boolean(dock.enabled);
+  const excluded = new Set(dock.excluded_profiles || []);
+  els.globalDockExcludeList.innerHTML = (state.config.profiles || [])
+    .map(
+      (p) => `<button type="button" class="chip ${!excluded.has(p.id) ? 'active' : ''}" data-dock-prof="${escapeHtml(p.id)}" title="Toggle Global Dock visibility on this profile">${!excluded.has(p.id) ? '✓ ' : ''}${escapeHtml(p.name)}</button>`
+    )
+    .join('');
+
+  els.globalDockExcludeList.querySelectorAll('[data-dock-prof]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const pid = chip.dataset.dockProf;
+      dock.excluded_profiles = dock.excluded_profiles || [];
+      if (dock.excluded_profiles.includes(pid)) {
+        dock.excluded_profiles = dock.excluded_profiles.filter((x) => x !== pid);
+      } else {
+        dock.excluded_profiles.push(pid);
+      }
+      renderStudioModal();
+      saveConfig(true);
+    });
+  });
+}
+
+if (els.studioModalBtn) {
+  els.studioModalBtn.addEventListener('click', () => {
+    els.studioModal.classList.remove('hidden');
+    renderStudioModal();
+  });
+  els.closeStudioModalBtn.addEventListener('click', () => els.studioModal.classList.add('hidden'));
+  els.studioModal.addEventListener('click', (e) => {
+    if (e.target === els.studioModal) els.studioModal.classList.add('hidden');
+  });
+  els.addTemplateBtn.addEventListener('click', () => {
+    pushUndoState();
+    state.config.templates = state.config.templates || [];
+    state.config.templates.push({
+      id: uid('tpl'),
+      name: `Template ${state.config.templates.length + 1}`,
+      color: '#1e3a5f',
+      active_color: '#2563eb',
+      text_color: '#ffffff',
+      icon_fit: 'contain',
+    });
+    renderStudioModal();
+    saveConfig(true);
+  });
+  els.globalDockEnabledInput.addEventListener('change', (e) => {
+    const dock = state.config.global_layers?.[0];
+    if (dock) {
+      dock.enabled = e.target.checked;
+      saveConfig(true);
+      showToast(dock.enabled ? 'Global Dock Bar enabled on Touch Decks' : 'Global Dock Bar hidden');
+    }
+  });
+}
+
+// ---------- Snapshots, Visual Diff, Rollback & Diagnostics Modal ----------
+
+async function refreshSnapshotList() {
+  if (!els.snapshotList) return;
+  try {
+    const resp = await fetch('/api/snapshots');
+    const data = await resp.json();
+    const snaps = data.snapshots || [];
+    if (!snaps.length) {
+      els.snapshotList.innerHTML = '<span style="font-size:12px;color:var(--text-muted);padding:6px;">No snapshots yet. Click Create Snapshot above or import a JSON backup.</span>';
+      return;
+    }
+    els.snapshotList.innerHTML = snaps
+      .map(
+        (s) => `
+        <div class="app-icon-row" style="cursor:default;">
+          <div style="overflow:hidden;">
+            <div style="font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.label)}</div>
+            <div style="font-size:11px;color:var(--text-muted);">${escapeHtml((s.created_at || '').slice(0, 19).replace('T', ' '))} UTC · ${s.profile_count} prof · ${s.tile_count} tiles</div>
+          </div>
+          <div class="row" style="flex:0 0 auto;gap:4px;">
+            <button type="button" class="btn sm" data-snap-diff="${escapeHtml(s.id)}">Diff</button>
+            <button type="button" class="btn sm danger" data-snap-rollback="${escapeHtml(s.id)}">Rollback</button>
+          </div>
+        </div>`
+      )
+      .join('');
+  } catch {
+    els.snapshotList.innerHTML = '<span style="font-size:12px;color:#fca5a5;">Could not load snapshots</span>';
+  }
+}
+
+if (els.historyModalBtn) {
+  els.historyModalBtn.addEventListener('click', () => {
+    els.historyModal.classList.remove('hidden');
+    els.snapshotDiffBox.classList.add('hidden');
+    refreshSnapshotList();
+  });
+  els.closeHistoryModalBtn.addEventListener('click', () => els.historyModal.classList.add('hidden'));
+  els.historyModal.addEventListener('click', (e) => {
+    if (e.target === els.historyModal) els.historyModal.classList.add('hidden');
+  });
+  els.createSnapshotBtn.addEventListener('click', async () => {
+    const label = els.snapshotLabelInput.value.trim() || 'Manual Snapshot';
+    try {
+      const resp = await fetch('/api/snapshots', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Tactil-Request': '1' },
+        body: JSON.stringify({ label }),
+      });
+      if (!resp.ok) throw new Error('Snapshot failed');
+      els.snapshotLabelInput.value = '';
+      showToast(`Snapshot "${label}" saved`);
+      refreshSnapshotList();
+    } catch {
+      showToast('Failed to create snapshot', true);
+    }
+  });
+  els.exportDiagnosticsBtn.addEventListener('click', async () => {
+    try {
+      const resp = await fetch('/api/diagnostics/bundle');
+      const bundle = await resp.json();
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tactil-diagnostics-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      showToast('Redacted diagnostics bundle downloaded');
+    } catch {
+      showToast('Failed to export diagnostics', true);
+    }
+  });
+  els.snapshotList.addEventListener('click', async (e) => {
+    const diffBtn = e.target.closest('[data-snap-diff]');
+    if (diffBtn) {
+      const sid = diffBtn.dataset.snapDiff;
+      try {
+        const resp = await fetch(`/api/snapshots/${encodeURIComponent(sid)}/diff`);
+        const data = await resp.json();
+        const d = data.diff || {};
+        if (!d.has_changes) {
+          els.snapshotDiffBox.innerHTML = `<strong>${escapeHtml(data.label)}</strong>: Matches your current live deck (0 differences).`;
+        } else {
+          const lines = [];
+          if (d.added_profiles?.length) lines.push(`<div class="diff-pill-add">+ Profiles added since snapshot: ${escapeHtml(d.added_profiles.join(', '))}</div>`);
+          if (d.removed_profiles?.length) lines.push(`<div class="diff-pill-rem">− Profiles removed since snapshot: ${escapeHtml(d.removed_profiles.join(', '))}</div>`);
+          if (d.templates_changed) lines.push(`<div class="diff-pill-mod">~ Key Templates modified</div>`);
+          if (d.layers_changed) lines.push(`<div class="diff-pill-mod">~ Global Dock Layer modified</div>`);
+          (d.changed_tiles || []).slice(0, 25).forEach((t) => {
+            const cls = t.change === 'added' ? 'diff-pill-add' : t.change === 'removed' ? 'diff-pill-rem' : 'diff-pill-mod';
+            const sym = t.change === 'added' ? '+' : t.change === 'removed' ? '−' : '~';
+            lines.push(`<div class="${cls}">${sym} [${escapeHtml(t.profile)} / ${escapeHtml(t.page)} #${Number(t.slot) + 1}] ${escapeHtml(t.label)}</div>`);
+          });
+          els.snapshotDiffBox.innerHTML = `<div style="margin-bottom:6px;"><strong>Diff vs "${escapeHtml(data.label)}" (${d.total_tile_changes} tile changes):</strong></div>` + lines.join('');
+        }
+        els.snapshotDiffBox.classList.remove('hidden');
+      } catch {
+        showToast('Could not load diff', true);
+      }
+      return;
+    }
+    const rbBtn = e.target.closest('[data-snap-rollback]');
+    if (rbBtn) {
+      const sid = rbBtn.dataset.snapRollback;
+      try {
+        const resp = await fetch(`/api/snapshots/${encodeURIComponent(sid)}/rollback`, {
+          method: 'POST',
+          headers: { 'X-Tactil-Request': '1' },
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) throw new Error('Rollback failed');
+        state.config = data.config;
+        state.profileId = state.config.profiles[0]?.id || null;
+        state.pageIndex = 0;
+        state.folderStack = [];
+        state.selectedSlot = null;
+        state.selectedSlots.clear();
+        renderAll();
+        refreshSnapshotList();
+        els.snapshotDiffBox.classList.add('hidden');
+        showToast('Rolled back to snapshot (pre-rollback backup saved)');
+      } catch {
+        showToast('Rollback failed', true);
+      }
+    }
+  });
+}
+
+// ---------- Sandboxed Plugins & Multi-Host Modal ----------
+
+function renderHostRegistry() {
+  if (!els.hostList || !state.config) return;
+  state.config.settings = state.config.settings || {};
+  const hosts = state.config.settings.hosts || [];
+  if (!hosts.length) {
+    els.hostList.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">No additional hosts configured. Add a second PC above to enable 1-tap host switching on your Touch Deck.</span>';
+    return;
+  }
+  els.hostList.innerHTML = hosts
+    .map(
+      (h) => `
+      <div class="app-icon-row" style="cursor:default;">
+        <div class="row" style="gap:8px;align-items:center;">
+          <span style="width:10px;height:10px;border-radius:99px;background:${escapeHtml(h.color || '#38bdf8')};flex:0 0 auto;"></span>
+          <div>
+            <div style="font-weight:600;font-size:12.5px;">${escapeHtml(h.name || 'Host')}</div>
+            <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">${escapeHtml(h.url || '')}</div>
+          </div>
+        </div>
+        <button type="button" class="btn sm danger" data-del-host="${escapeHtml(h.id)}" style="flex:0 0 auto;">✕</button>
+      </div>`
+    )
+    .join('');
+}
+
+async function refreshPluginList() {
+  if (!els.pluginList) return;
+  try {
+    const resp = await fetch('/api/plugins');
+    const data = await resp.json();
+    state.plugins = data.plugins || [];
+    if (!state.plugins.length) {
+      els.pluginList.innerHTML = '<span style="font-size:12px;color:var(--text-muted);">No plugins found in data/plugins/.</span>';
+      return;
+    }
+    els.pluginList.innerHTML = state.plugins
+      .map((p) => {
+        const statusColor = p.status === 'running' ? '#86efac' : p.status === 'quarantined' ? '#fca5a5' : 'var(--text-muted)';
+        const compatBadge = p.compatible ? `API v${escapeHtml(p.api_version)} ✓` : `Incompatible (${escapeHtml(p.api_version)})`;
+        return `
+        <div class="wf-node-card">
+          <div class="row" style="justify-content:space-between;">
+            <div>
+              <strong>${escapeHtml(p.name)}</strong> <span style="font-size:11px;color:var(--text-muted);">v${escapeHtml(p.version)}</span>
+              <div style="font-size:11px;color:${statusColor};">
+                ● ${escapeHtml(p.status.toUpperCase())}${p.heartbeat_ms != null ? ` · ${p.heartbeat_ms}ms` : ''} · ${compatBadge} · ${p.max_memory_mb}MB Cap
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);">Permissions: ${escapeHtml((p.permissions || []).join(', ') || 'none')}</div>
+              ${p.last_error ? `<div style="font-size:11px;color:#fca5a5;">${escapeHtml(p.last_error)}</div>` : ''}
+            </div>
+            <div class="row" style="flex:0 0 auto;gap:4px;">
+              ${p.status === 'running'
+                ? `<button type="button" class="btn sm" data-plug-invoke="${escapeHtml(p.id)}">Test</button><button type="button" class="btn sm danger" data-plug-stop="${escapeHtml(p.id)}">Stop</button>`
+                : `<button type="button" class="btn sm primary" data-plug-start="${escapeHtml(p.id)}" ${p.compatible ? '' : 'disabled'}>Start</button>`
+              }
+            </div>
+          </div>
+        </div>`;
+      })
+      .join('');
+  } catch {
+    els.pluginList.innerHTML = '<span style="font-size:12px;color:#fca5a5;">Could not load plugins</span>';
+  }
+}
+
+if (els.pluginsModalBtn) {
+  els.pluginsModalBtn.addEventListener('click', () => {
+    els.pluginsModal.classList.remove('hidden');
+    refreshPluginList();
+    renderHostRegistry();
+  });
+  els.closePluginsModalBtn.addEventListener('click', () => els.pluginsModal.classList.add('hidden'));
+  els.pluginsModal.addEventListener('click', (e) => {
+    if (e.target === els.pluginsModal) els.pluginsModal.classList.add('hidden');
+  });
+  els.rescanPluginsBtn.addEventListener('click', async () => {
+    await fetch('/api/plugins/rescan', { method: 'POST', headers: { 'X-Tactil-Request': '1' } });
+    refreshPluginList();
+    showToast('Rescanned data/plugins/');
+  });
+  els.pluginList.addEventListener('click', async (e) => {
+    const startBtn = e.target.closest('[data-plug-start]');
+    if (startBtn) {
+      const pid = startBtn.dataset.plugStart;
+      const resp = await fetch(`/api/plugins/${encodeURIComponent(pid)}/start`, { method: 'POST', headers: { 'X-Tactil-Request': '1' } });
+      const data = await resp.json();
+      showToast(data.ok ? `Started sandboxed plugin "${pid}"` : data.error || 'Start failed', !data.ok);
+      refreshPluginList();
+      return;
+    }
+    const stopBtn = e.target.closest('[data-plug-stop]');
+    if (stopBtn) {
+      const pid = stopBtn.dataset.plugStop;
+      await fetch(`/api/plugins/${encodeURIComponent(pid)}/stop`, { method: 'POST', headers: { 'X-Tactil-Request': '1' } });
+      showToast(`Stopped plugin "${pid}"`);
+      refreshPluginList();
+      return;
+    }
+    const invBtn = e.target.closest('[data-plug-invoke]');
+    if (invBtn) {
+      const pid = invBtn.dataset.plugInvoke;
+      const resp = await fetch(`/api/plugins/${encodeURIComponent(pid)}/invoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Tactil-Request': '1' },
+        body: JSON.stringify({ command: 'greet', params: { name: 'Tactil' } }),
+      });
+      const data = await resp.json();
+      showToast(data.ok ? (data.message || `Plugin responded in ${data.duration_ms}ms`) : data.error || 'Invoke failed', !data.ok);
+      refreshPluginList();
+    }
+  });
+  els.addHostBtn.addEventListener('click', () => {
+    const name = els.hostNameInput.value.trim();
+    const url = els.hostUrlInput.value.trim().replace(/\/+$/, '');
+    const color = els.hostColorInput.value || '#38bdf8';
+    if (!name || !/^https?:\/\//i.test(url)) {
+      showToast('Enter a host name and valid http(s):// LAN URL', true);
+      return;
+    }
+    state.config.settings = state.config.settings || {};
+    state.config.settings.hosts = state.config.settings.hosts || [];
+    state.config.settings.hosts.push({ id: uid('host'), name, url, color });
+    els.hostNameInput.value = '';
+    els.hostUrlInput.value = '';
+    renderHostRegistry();
+    saveConfig(true);
+    showToast(`Added host "${name}"`);
+  });
+  els.hostList.addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-del-host]');
+    if (!delBtn) return;
+    const hid = delBtn.dataset.delHost;
+    state.config.settings.hosts = (state.config.settings?.hosts || []).filter((h) => h.id !== hid);
+    renderHostRegistry();
+    saveConfig(true);
+    showToast('Removed host');
+  });
+}
 
 loadInitialData();

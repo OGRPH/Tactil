@@ -1,47 +1,21 @@
 # Changelog
 
-All notable changes to **GlassDeck** are documented in this file.
+## v1.0.0 — Initial Tactil Release
 
-## [1.1.1] — 2026-12-23
+### Core Deck & Touch Experience
+- **Adaptive Multi-Device Touch Deck (PWA):** Automatically fits grid dimensions to any tablet, phone, or secondary monitor with iOS-style 1:1 horizontal page swipe and rubber-band resistance.
+- **Unlimited Custom Grid & Appearance:** Unlimited rows/columns, multi-cell tile spans (`2×1`, `1×2`, `2×2`), custom tile radius/gap/background, full-bleed cover icons, native Windows `.exe`/`.lnk` icon extractor, and live UI Theme Switcher (`Liquid Glass`, `Obsidian`, `Frosted Light`).
+- **Desktop Editor Power-User UX:** Right-click context menus, inline rename, iOS Home Screen–style live FLIP drag-and-drop rearrange, 50-step Undo/Redo (`Ctrl+Z`/`Ctrl+Y`), and `Ctrl+K` Command Palette with jump-to-key spotlight highlight.
+- **Community Presets & AI JSON Generator:** 7 built-in presets (including 2-page Sim Racing Button Box & Futures Trading Deck), Merge/Replace JSON Import, and 1-click `✨ Copy AI Prompt`.
 
-### Added
-- **Modern Floating Glass UI & Live Theme Switcher (`Glass | Obsidian | Light`):**
-  - Redesigned the Desktop Editor and Touch Device Deck with a floating frosted-glass island layout, Bento sidebar cards, machined glass device bezel, tactile liquid-glass keycaps, and an iOS Control Center–style page indicator pill.
-  - Added a live theme switcher pill right in the top bar (**Liquid Glass**, **Obsidian Pro**, and **Frosted Light**) that persists in config and syncs instantaneously to connected phones/tablets.
-- **Sim Racing Button Box Preset (`★ Presets` — 6×4, 2 Pages, 48 keys):**
-  - Curated from `r/simracing`, ACC, and iRacing GT3 button box layouts with auto-switching for ACC, iRacing, Assetto Corsa, Le Mans Ultimate, AMS2, and rFactor 2.
-  - **Page 1 (`Cockpit & Car`):** Ignition toggle, Starter, Headlights, Flash, Rain Light, Wipers, Pit Limiter, TC/ABS/Brake Bias/Engine Map, Relative (`F3`), Cycle MFD, Camera, VR Recenter, Mic Mute, Discord volume mixer, Save Clip, live GPU temp/load, and Clock.
-  - **Page 2 (`Pit Stop & Chat`):** Black Box D-Pad, iRacing pit macros (`#clear`, `#fr`, `#cleartires`, `#lf #rf #lr #rr`, `#fuel 10l/30l`), quick race chat, Tow/Esc, 45m Endurance Stint Timer, Master Audio Mute, Output Switcher, live CPU, and Spotify mixer.
+### Audio, Workflows, Templates & Git-Friendly Sync
+- **Native Audio Routing & Soundboard:** Per-key output device selection, linear fade-in/fade-out, target-app audio ducking with automatic restore, and graceful hot-plug/disconnect fallback with non-blocking UI warnings.
+- **Visual DAG Workflow Engine & Dry-Run Debugger:** Static cycle validation, `if/else` branching, local/global variables, bounded loops, delays, timeout & error policies, and a Dry-Run Debugger that highlights executed branches without side effects.
+- **Reusable Key Templates, Bulk Edit & Persistent Global Dock Bar:** Inherited style templates with override badges & 1-click reset, `Shift/Ctrl+Click` Bulk Edit, and a pinned Global Dock Bar across profiles.
+- **Git-Friendly YAML Workspace & Rollback:** Continuous deterministic YAML mirror in `data/workspace/`, atomic snapshots, visual diff viewer, and 1-click rollback.
+- **Context Lock & Visibility-Aware Telemetry:** Padlock toggle on the Touch Deck to pause profile auto-switching, plus automatic telemetry polling pause when no clients are visible.
 
-### Fixed
-- **COM Thread Garbage Collection Stability (`backend/win_audio.py`):** Added generation-0 GC collection on the dedicated COM worker thread inside `_run_com` to keep COM pointer releases on the owning thread.
-
-## [1.1.0] — 2026-12-21
-
-### Added
-- **Standalone Windows Installer (`GlassDeck_1.1.0_x64-setup.exe`):**
-  - Bundled the Python FastAPI backend + `frontend/` into a self-contained PyInstaller sidecar (`glassdeck-agent.exe`) packaged inside a Tauri v2 NSIS `.exe` installer (`scripts/build_installer.ps1`) — zero Python, Git, or repo files required on the target PC.
-  - Stores user configs, tokens, custom icons, and sound clips in `%LOCALAPPDATA%\GlassDeck\data\` in standalone mode so upgrades never wipe user layouts.
-- **Built-In GitHub Update Checker & 1-Click Pull (`Updates` modal):**
-  - Checks `neekzki/GlassDeck` releases and `main` branch commits over TLS 1.2+.
-  - Pulls updates via `git pull --ff-only` (for Git clones) or safe whitelisted ZIP extraction (for ZIP installs) while preserving `data/` and `.venv/`, and directs standalone installer users to the latest GitHub Release `.exe`.
-  - Automatically installs updated Python dependencies if `requirements.txt` changed.
-  - Restricted strictly to `localhost_only` + CSRF header enforcement (`X-GlassDeck-Request: 1`).
-
-### Security & Binary Hardening (Verified)
-- **Native Binary Hardening (`GlassDeck.exe`):**
-  - Enabled Windows Control Flow Guard (`-C control-flow-guard`, `/GUARD:CF`) alongside `/NXCOMPAT` (DEP), `/DYNAMICBASE` (ASLR), and `/HIGHENTROPYVA` (64-bit ASLR) — verified `DllCharacteristics = 0xc160`.
-  - Enabled `panic = "abort"` in `[profile.release]` (reduced binary size from 6.66 MB to 3.50 MB) and `--remap-path-prefix` in `scripts/build_desktop.ps1` / `scripts/build_installer.ps1` to strip embedded local build paths.
-- **Desktop Launcher Hardening (`desktop/src/main.rs`):**
-  - Supports bundled `glassdeck-agent.exe` sidecar first, and in dev mode strictly launches canonicalized `.venv\Scripts\python.exe` inside the project root (removed unqualified `PATH` fallback) with `port >= 1024`.
-- **TLS 1.2+ & Full Security Audit Verification:**
-  - Explicitly enforced `ssl.TLSVersion.TLSv1_2` minimum on outbound HTTPS webhook requests (`backend/actions.py`) and GitHub update checks (`backend/updater.py`).
-  - Verified 18 automated security assertions (LAN-only filtering, Host/Origin/CSRF enforcement, PIN brute-force lockout, `HttpOnly; SameSite=Strict` cookies, localhost-only admin/write endpoints, SVG XSS/XXE & UNC path blocking, OBS password redaction, SSRF/macro-recursion guards, and strict CSP).
-
-## [1.0.0] — 2026-12-20
-
-### Initial Release
-- Self-hosted, LAN-only Stream Deck alternative for Windows & any phone/tablet browser (PWA).
-- Adaptive screen-size grid fitting, unlimited grids & multi-cell tile spans, and iOS-style 1:1 horizontal page swiping with rubber-band overscroll.
-- Desktop Editor (`GlassDeck.exe` / `/editor`) with iOS Home Screen–style live reflow drag-and-drop, right-click context menus, native Windows App Icon extraction, and 6 curated community preset profiles (`★ Presets`).
-- One-click Windows installer (`install.bat`) and hardened LAN-only security (Host/Origin/CSRF protection, PIN lockout, `HttpOnly; SameSite=Strict` cookies, sandboxed uploads, OBS password redaction, and strict CSP).
+### Sandboxed Plugins, Multi-Host & Security
+- **Sandboxed Plugin Runtime:** Isolated child-process JSON-RPC workers with Windows Job Object memory caps, declared permission scopes, API compatibility badges, heartbeat latency, and automatic crash quarantine.
+- **Multi-Host Switching & Hardware/Encoder Abstraction:** Multi-Host Registry with active-host accent border on the Touch Deck, Protocol v2 capability handshake, and `Rotary Encoder / Dial` tiles that degrade cleanly to `− / Tap / +` touch controls.
+- **Security Hardening & Diagnostics:** Windows DPAPI Secrets Vault (`{{secret:name}}`), LAN-only IP filtering, CSRF/Origin enforcement, PIN rate limiting, `HttpOnly; SameSite=Strict` cookies, TLS 1.2+ enforcement, `--safe-mode`, rolling `p50`/`p95` latency metrics, redacted diagnostics bundle export, and built-in GitHub updater.

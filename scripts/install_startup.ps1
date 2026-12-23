@@ -1,13 +1,13 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-Adds GlassDeck to the current user's Windows Startup folder.
+Adds Tactil to the current user's Windows Startup folder.
 #>
 $Root = Split-Path -Parent $PSScriptRoot
-$NativeExe = Join-Path $Root "GlassDeck.exe"
+$NativeExe = Join-Path $Root "Tactil.exe"
 $TrayVbs = Join-Path $Root "start_tray.vbs"
 $StartupDir = [Environment]::GetFolderPath("Startup")
-$ShortcutPath = Join-Path $StartupDir "GlassDeck.lnk"
+$ShortcutPath = Join-Path $StartupDir "Tactil.lnk"
 
 $WshShell = New-Object -ComObject WScript.Shell
 $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
@@ -19,8 +19,8 @@ if (Test-Path $NativeExe) {
     $Shortcut.Arguments = "`"$TrayVbs`""
 }
 $Shortcut.WorkingDirectory = $Root
-$Shortcut.Description = "GlassDeck Native Desktop App"
+$Shortcut.Description = "Tactil Native Desktop App"
 $Shortcut.Save()
 
 Write-Host "Startup shortcut created at: $ShortcutPath" -ForegroundColor Green
-Write-Host "GlassDeck will now launch automatically when you sign in." -ForegroundColor Cyan
+Write-Host "Tactil will now launch automatically when you sign in." -ForegroundColor Cyan

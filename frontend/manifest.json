@@ -1,6 +1,6 @@
 {
-  "name": "GlassDeck",
-  "short_name": "GlassDeck",
+  "name": "Tactil",
+  "short_name": "Tactil",
   "description": "Self-hosted low-latency Stream Deck controller for Windows",
   "start_url": "/",
   "display": "standalone",

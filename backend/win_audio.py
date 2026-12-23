@@ -30,7 +30,7 @@ def _init_com_worker() -> None:
 
 # All Windows Core Audio COM calls run on a single dedicated STA thread so COM pointers
 # are never created on one thread and released on another.
-_AUDIO_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="glassdeck-com", initializer=_init_com_worker)
+_AUDIO_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="tactil-com", initializer=_init_com_worker)
 
 
 def _run_com(fn: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:

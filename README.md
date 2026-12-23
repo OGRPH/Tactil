@@ -1,4 +1,4 @@
-# GlassDeck — Self-Hosted Stream Deck for Any Device & Windows
+# Tactil — Self-Hosted Stream Deck for Any Device & Windows
 
 A lightweight, near-zero-latency, local-network Stream Deck alternative that runs full-screen on **any phone, tablet, or browser (iOS, iPadOS, Android, Desktop PWA)** and controls your **Windows PC** via native Win32 APIs and WebSockets.
 
@@ -24,8 +24,8 @@ A lightweight, near-zero-latency, local-network Stream Deck alternative that run
 ### One-Click Install (Recommended)
 1. Clone or download this repository:
    ```powershell
-   git clone https://github.com/neekzki/GlassDeck.git
-   cd GlassDeck
+   git clone https://github.com/OGRPH/Tactil.git
+   cd Tactil
    ```
 2. Double-click **`install.bat`** (or run `.\scripts\install.ps1` in PowerShell).
 
@@ -33,8 +33,8 @@ The installer automatically:
 - Checks for **Python 3.10+** (and offers to install it via `winget` if missing)
 - Creates `.venv\`, installs dependencies from `requirements.txt`, and generates PWA icons
 - Prompts once to add the **Private-LAN Windows Firewall rule** (TCP `8420`, `LocalSubnet` only)
-- Optionally builds the native **`GlassDeck.exe`** desktop app if Rust (`cargo`) is installed
-- Offers to add **Desktop** and **Windows Startup** shortcuts, then launches GlassDeck
+- Optionally builds the native **`Tactil.exe`** desktop app if Rust (`cargo`) is installed
+- Offers to add **Desktop** and **Windows Startup** shortcuts, then launches Tactil
 
 ---
 
@@ -51,8 +51,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_desktop.ps1
 ```
 > **Note:** Make sure your Windows Wi-Fi/Ethernet network profile is set to **Private** (*Settings → Network & internet → Properties → Private network*).
 
-### Running GlassDeck
-- **Native Desktop App (`GlassDeck.exe`):** Double-click `GlassDeck.exe` to open the Desktop Editor natively and minimize cleanly to the Windows System Tray.
+### Running Tactil
+- **Native Desktop App (`Tactil.exe`):** Double-click `Tactil.exe` to open the Desktop Editor natively and minimize cleanly to the Windows System Tray.
 - **System Tray Mode (no Rust required):** Double-click `start_tray.vbs` (or run `.\.venv\Scripts\python.exe run.py --tray`).
 - **Terminal Mode:** Double-click `start.bat` (shows LAN URL, PIN, & scannable QR code) and open `http://localhost:8420/editor`.
 - **Auto-Start with Windows (Optional):** Run `.\scripts\install_startup.ps1`.
@@ -67,14 +67,15 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_desktop.ps1
 ---
 
 ## Tips for Discord Soundboard & Games
-- **Avoid conflicts using `F13–F24`:** In the Hotkey Recorder, bind shortcuts like `CTRL + ALT + F13` through `F24`. In Discord (*User Settings → Keybinds*), click **Record Keybind**, then click **▶ Test** in GlassDeck's Editor to register it cleanly.
+- **Avoid conflicts using `F13–F24`:** In the Hotkey Recorder, bind shortcuts like `CTRL + ALT + F13` through `F24`. In Discord (*User Settings → Keybinds*), click **Record Keybind**, then click **▶ Test** in Tactil's Editor to register it cleanly.
 - **Elevated / Admin games:** If a game runs as Administrator, Windows UIPI blocks `SendInput` from non-elevated apps. Run `start.bat` as Administrator if needed.
 
 ---
 
 ## Configuration & Backup
 - Deck layouts are stored locally in `data/config.json`, custom icons in `data/uploads/`, and soundboard clips in `data/sounds/` (all excluded from Git).
-- Use **Export JSON** / **Import JSON** in `/editor` to back up or share profiles.
+- Use **Export JSON** / **Import JSON** (with **Add / Merge** or **Replace All**) in `/editor` to back up or share profiles.
+- Want an AI (ChatGPT, Claude, Gemini) to generate a custom profile for any app or game? Use **[AI_PROFILE_PROMPT.md](AI_PROFILE_PROMPT.md)** or click **★ Presets → ✨ Copy AI Prompt** in the Desktop Editor!
 - Change the default port (`8420`) with `python run.py --port 9000` (update the firewall rule port to match).
 
 ## License

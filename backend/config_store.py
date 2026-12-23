@@ -12,15 +12,17 @@ import sys
 import threading
 import uuid
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, List, Optional
+
+from backend import workspace_store
 
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 if IS_FROZEN:
     # Read-only bundled assets live in PyInstaller's _MEIPASS (or next to exe);
-    # writable user data lives in %LOCALAPPDATA%\GlassDeck\data so Program Files installs work cleanly.
+    # writable user data lives in %LOCALAPPDATA%\Tactil\data so Program Files installs work cleanly.
     RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent))
     BASE_DIR = Path(sys.executable).resolve().parent
-    DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "GlassDeck" / "data"
+    DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Tactil" / "data"
 else:
     BASE_DIR = Path(__file__).resolve().parent.parent
     RESOURCE_DIR = BASE_DIR
@@ -798,16 +800,103 @@ class ConfigStore:
         UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
         self._config = self._load_or_init_config()
         self._auth = self._load_or_init_auth()
+        try:
+            workspace_store.sync_workspace_from_config(DATA_DIR, self._config)
+        except Exception:
+            pass
+
+    @staticmethod
+    def _ensure_v2_fields(cfg: Dict[str, Any]) -> Dict[str, Any]:
+        if not isinstance(cfg.get("templates"), list):
+            cfg["templates"] = [
+                {
+                    "id": "tpl_danger_toggle",
+                    "name": "Danger Toggle",
+                    "color": "#1e293b",
+                    "active_color": "#dc2626",
+                    "text_color": "#ffffff",
+                    "icon_fit": "contain",
+                    "type": "toggle",
+                },
+                {
+                    "id": "tpl_accent_action",
+                    "name": "Accent Action",
+                    "color": "#312e81",
+                    "active_color": "#4f46e5",
+                    "text_color": "#ffffff",
+                    "icon_fit": "contain",
+                    "type": "action",
+                },
+            ]
+        if not isinstance(cfg.get("global_layers"), list):
+            cfg["global_layers"] = [
+                {
+                    "id": "layer_global_dock",
+                    "name": "Global Dock Bar",
+                    "anchor": "bottom",
+                    "enabled": False,
+                    "excluded_profiles": [],
+                    "buttons": {
+                        "0": {
+                            "id": "btn_g_mic",
+                            "label": "Mic",
+                            "active_label": "Muted",
+                            "icon": {"type": "svg", "value": "mic"},
+                            "active_icon": {"type": "svg", "value": "mic-off"},
+                            "color": "#14532d",
+                            "active_color": "#991b1b",
+                            "text_color": "#ffffff",
+                            "type": "toggle",
+                            "state_binding": "mic_mute",
+                            "action": {"type": "mic", "mode": "toggle_mute"},
+                        },
+                        "1": {
+                            "id": "btn_g_mute",
+                            "label": "Audio",
+                            "active_label": "Muted",
+                            "icon": {"type": "svg", "value": "volume-2"},
+                            "active_icon": {"type": "svg", "value": "volume-x"},
+                            "color": "#1e3a5f",
+                            "active_color": "#7f1d1d",
+                            "text_color": "#ffffff",
+                            "type": "toggle",
+                            "state_binding": "master_mute",
+                            "action": {"type": "volume", "mode": "toggle_mute"},
+                        },
+                        "2": {
+                            "id": "btn_g_stop_sfx",
+                            "label": "Stop SFX",
+                            "icon": {"type": "svg", "value": "square"},
+                            "color": "#4c1d95",
+                            "text_color": "#ffffff",
+                            "type": "action",
+                            "action": {"type": "soundboard", "mode": "stop_all"},
+                        },
+                        "3": {
+                            "id": "btn_g_clock",
+                            "label": "Clock",
+                            "icon": {"type": "svg", "value": "clock"},
+                            "color": "#18181b",
+                            "text_color": "#ffffff",
+                            "type": "widget",
+                            "widget_kind": "clock",
+                        },
+                    },
+                }
+            ]
+        if not isinstance(cfg.get("variables"), dict):
+            cfg["variables"] = {}
+        return cfg
 
     def _load_or_init_config(self) -> Dict[str, Any]:
         if CONFIG_PATH.exists():
             try:
                 data = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
                 if isinstance(data, dict) and "profiles" in data:
-                    return data
+                    return self._ensure_v2_fields(data)
             except Exception:
                 pass
-        cfg = build_default_config()
+        cfg = self._ensure_v2_fields(build_default_config())
         self._save_json(CONFIG_PATH, cfg)
         return cfg
 
@@ -898,9 +987,42 @@ class ConfigStore:
                 if not clear_pw and not new_obs.get("password") and old_obs.get("password"):
                     new_obs["password"] = old_obs["password"]
 
-            self._config = sanitized
+            self._config = self._ensure_v2_fields(sanitized)
             self._save_json(CONFIG_PATH, self._config)
+            try:
+                workspace_store.sync_workspace_from_config(DATA_DIR, self._config)
+            except Exception:
+                pass
             return copy.deepcopy(self._config)
+
+    def create_snapshot(self, label: str = "Manual Snapshot") -> Dict[str, Any]:
+        with self._lock:
+            return workspace_store.create_snapshot(DATA_DIR, self._config, label=label)
+
+    def list_snapshots(self) -> List[Dict[str, Any]]:
+        return workspace_store.list_snapshots(DATA_DIR)
+
+    def diff_snapshot(self, snap_id: str) -> Optional[Dict[str, Any]]:
+        snap = workspace_store.load_snapshot(DATA_DIR, snap_id)
+        if not snap:
+            return None
+        with self._lock:
+            diff = workspace_store.diff_configs(snap.get("config") or {}, self._config)
+        return {
+            "id": snap.get("id", snap_id),
+            "label": snap.get("label", snap_id),
+            "created_at": snap.get("created_at", ""),
+            "diff": diff,
+        }
+
+    def rollback_snapshot(self, snap_id: str) -> Optional[Dict[str, Any]]:
+        snap = workspace_store.load_snapshot(DATA_DIR, snap_id)
+        if not snap or not isinstance(snap.get("config"), dict):
+            return None
+        with self._lock:
+            workspace_store.create_snapshot(DATA_DIR, self._config, label=f"pre-rollback-{snap_id[:15]}")
+            restored = self.save_config(snap["config"])
+            return restored
 
     def reset_config(self) -> Dict[str, Any]:
         with self._lock:
@@ -959,6 +1081,14 @@ class ConfigStore:
 
             for page in profile.get("pages", []):
                 found = _search_buttons(page.get("buttons", {}))
+                if found:
+                    return found
+
+            # Also search persistent global layers
+            for layer in self._config.get("global_layers", []):
+                if not isinstance(layer, dict):
+                    continue
+                found = _search_buttons(layer.get("buttons", {}))
                 if found:
                     return found
             return None

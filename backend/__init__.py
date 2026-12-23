@@ -1,1 +1,1 @@
-"""GlassDeck backend package."""
+"""Tactil backend package."""

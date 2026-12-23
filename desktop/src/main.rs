@@ -65,13 +65,13 @@ fn is_server_listening(port: u16) -> bool {
 }
 
 fn spawn_backend(port: u16) -> Option<Child> {
-    // 1. Standalone / Installed mode: launch bundled PyInstaller sidecar next to GlassDeck.exe
+    // 1. Standalone / Installed mode: launch bundled PyInstaller sidecar next to Tactil.exe
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
-            let sidecar = exe_dir.join("glassdeck-agent.exe");
+            let sidecar = exe_dir.join("tactil-agent.exe");
             if sidecar.is_file() {
                 let data_dir = std::env::var("LOCALAPPDATA")
-                    .map(|p| PathBuf::from(p).join("GlassDeck").join("data"))
+                    .map(|p| PathBuf::from(p).join("Tactil").join("data"))
                     .unwrap_or_else(|_| exe_dir.join("data"));
                 let _ = create_dir_all(&data_dir);
                 let log_path = data_dir.join("agent.log");
@@ -182,8 +182,8 @@ fn show_main_window(app: &AppHandle, navigate_path: Option<&str>, port: u16) {
 }
 
 fn main() {
-    let port: u16 = std::env::var("GLASSDECK_PORT")
-        .or_else(|_| std::env::var("IPADDECK_PORT"))
+    let port: u16 = std::env::var("TACTIL_PORT")
+        .or_else(|_| std::env::var("TACTIL_PORT"))
         .ok()
         .and_then(|v| v.parse::<u16>().ok())
         .filter(|&p| p >= 1024)
@@ -205,16 +205,16 @@ fn main() {
             let sep1 = PredefinedMenuItem::separator(app)?;
             let restart_agent = MenuItem::with_id(app, "restart_agent", "Restart Local Agent", true, None::<&str>)?;
             let sep2 = PredefinedMenuItem::separator(app)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit GlassDeck", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit Tactil", true, None::<&str>)?;
 
             let menu = Menu::with_items(app, &[&open_editor, &open_deck, &sep1, &restart_agent, &sep2, &quit])?;
 
             let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/icon.png"))?;
             let state_for_menu = Arc::clone(&tray_state);
 
-            TrayIconBuilder::with_id("glassdeck-tray")
+            TrayIconBuilder::with_id("tactil-tray")
                 .icon(icon)
-                .tooltip(format!("GlassDeck (:{})", port))
+                .tooltip(format!("Tactil (:{})", port))
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(move |tray, event| {
@@ -254,5 +254,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running GlassDeck desktop app");
+        .expect("error while running Tactil desktop app");
 }

@@ -19,6 +19,7 @@ const state = {
   pinBuffer: '',
   reqCounter: 0,
   isSwiping: false,
+  profileLocked: false,
   layoutCols: 5,
   layoutRows: 3,
 };
@@ -27,7 +28,10 @@ const els = {
   statusBar: document.getElementById('statusBar'),
   connPill: document.getElementById('connPill'),
   connText: document.getElementById('connText'),
+  deckShell: document.getElementById('deckShell'),
+  hostSelect: document.getElementById('hostSelect'),
   profileSelect: document.getElementById('profileSelect'),
+  profileLockBtn: document.getElementById('profileLockBtn'),
   folderBreadcrumb: document.getElementById('folderBreadcrumb'),
   micPill: document.getElementById('micPill'),
   volPill: document.getElementById('volPill'),
@@ -37,6 +41,7 @@ const els = {
   pagesViewport: document.getElementById('pagesViewport'),
   pagesTrack: document.getElementById('pagesTrack'),
   pageFooter: document.getElementById('pageFooter'),
+  globalDockBar: document.getElementById('globalDockBar'),
   pageDots: document.getElementById('pageDots'),
   prevPageBtn: document.getElementById('prevPageBtn'),
   nextPageBtn: document.getElementById('nextPageBtn'),
@@ -57,8 +62,8 @@ function showToast(msg, isError = false) {
 
 // Clean up any legacy localStorage tokens from earlier versions (auth now uses HttpOnly cookies)
 try {
-  localStorage.removeItem('glassdeck_token');
-  localStorage.removeItem('ipaddeck_token');
+  localStorage.removeItem('tactil_token');
+  localStorage.removeItem('tactil_token');
 } catch {}
 
 // Prevent iOS Safari pinch/double-tap zoom
@@ -100,7 +105,7 @@ async function pairWithPin(pin) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-GlassDeck-Request': '1',
+        'X-Tactil-Request': '1',
       },
       body: JSON.stringify({ pin }),
     });
@@ -202,6 +207,21 @@ function connectWebSocket() {
 
   ws.onopen = () => {
     setConnStatus('connected', 'Live');
+    // Protocol v2 capability handshake
+    try {
+      ws.send(JSON.stringify({
+        type: 'hello',
+        protocol: 2,
+        device_id: `${navigator.platform || 'web'}-${window.innerWidth}x${window.innerHeight}`,
+        capabilities: {
+          touch_grid: true,
+          long_press: true,
+          encoders: 0,
+          touch_strip: false,
+          haptics: 'visual',
+        },
+      }));
+    } catch {}
     state.pingTimer = setInterval(() => {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ type: 'ping', ts: performance.now() }));
@@ -257,6 +277,7 @@ function connectWebSocket() {
       return;
     }
     if (msg.type === 'auto_switch_profile') {
+      if (state.profileLocked) return;
       if (msg.profile_id && msg.profile_id !== state.profileId) {
         const exists = getProfiles().some((p) => p.id === msg.profile_id);
         if (exists) {
@@ -277,7 +298,9 @@ function connectWebSocket() {
         void keyEl.offsetWidth;
         keyEl.classList.add(msg.ok ? 'flash-ok' : 'flash-err');
       }
-      if (!msg.ok && msg.error) {
+      if (msg.warning) {
+        showToast(msg.warning, true);
+      } else if (!msg.ok && msg.error) {
         showToast(msg.error, true);
       }
     }
@@ -376,10 +399,96 @@ function renderAll() {
   document.documentElement.style.setProperty('--btn-gap', `${settings.button_gap_px ?? 12}px`);
   document.documentElement.style.setProperty('--btn-radius', `${settings.button_radius_px ?? 18}px`);
 
+  renderHostSelect();
   renderProfileSelect();
   updateStatusPills();
   renderPageFooter();
   renderGrid();
+  renderGlobalDock();
+}
+
+function renderHostSelect() {
+  if (!els.hostSelect) return;
+  const hosts = (state.config?.settings?.hosts || []).filter((h) => h && h.url);
+  if (!hosts.length) {
+    els.hostSelect.classList.add('hidden');
+    els.deckShell?.classList.remove('multi-host-active');
+    return;
+  }
+  const curOrigin = window.location.origin;
+  const currentHost = hosts.find((h) => h.url.replace(/\/+$/, '') === curOrigin);
+  if (currentHost?.color && els.deckShell) {
+    els.deckShell.style.setProperty('--host-accent', currentHost.color);
+    els.deckShell.classList.add('multi-host-active');
+  }
+  const opts = [
+    `<option value="${escapeHtml(curOrigin)}" ${!currentHost ? 'selected' : ''}>This Host</option>`,
+    ...hosts.map(
+      (h) =>
+        `<option value="${escapeHtml(h.url.replace(/\/+$/, ''))}" ${currentHost?.id === h.id ? 'selected' : ''}>🖥 ${escapeHtml(h.name || h.url)}</option>`
+    ),
+  ];
+  els.hostSelect.innerHTML = opts.join('');
+  els.hostSelect.classList.remove('hidden');
+}
+
+if (els.hostSelect) {
+  els.hostSelect.addEventListener('change', (e) => {
+    const target = (e.target.value || '').trim();
+    if (target && target !== window.location.origin && /^https?:\/\//i.test(target)) {
+      window.location.href = target;
+    }
+  });
+}
+
+function resolveButtonWithTemplate(btn) {
+  if (!btn || !btn.template_id) return btn;
+  const tpl = (state.config?.templates || []).find((t) => t.id === btn.template_id);
+  if (!tpl) return btn;
+  return {
+    ...btn,
+    color: btn.color || tpl.color,
+    active_color: btn.active_color || tpl.active_color,
+    text_color: btn.text_color || tpl.text_color,
+    icon_fit: btn.icon_fit || tpl.icon_fit,
+  };
+}
+
+function getActiveGlobalLayer() {
+  const prof = getCurrentProfile();
+  const layers = state.config?.global_layers || [];
+  return layers.find(
+    (l) => l && l.enabled && !(l.excluded_profiles || []).includes(prof?.id)
+  ) || null;
+}
+
+function renderGlobalDock() {
+  if (!els.globalDockBar) return;
+  const layer = getActiveGlobalLayer();
+  if (!layer) {
+    els.globalDockBar.classList.add('hidden');
+    els.globalDockBar.innerHTML = '';
+    return;
+  }
+  const entries = Object.entries(layer.buttons || {})
+    .filter(([, b]) => Boolean(b))
+    .sort(([a], [b]) => Number(a) - Number(b));
+  if (!entries.length) {
+    els.globalDockBar.classList.add('hidden');
+    els.globalDockBar.innerHTML = '';
+    return;
+  }
+  els.globalDockBar.classList.remove('hidden');
+  els.globalDockBar.innerHTML = '';
+  entries.forEach(([slot, btn]) => {
+    const el = document.createElement('button');
+    el.className = 'deck-key';
+    el.dataset.slot = String(slot);
+    el.dataset.btnId = btn.id;
+    applyButtonVisuals(el, btn);
+    attachKeyEvents(el, btn, false);
+    els.globalDockBar.appendChild(el);
+  });
 }
 
 function renderProfileSelect() {
@@ -719,15 +828,35 @@ function applyButtonVisuals(el, btn) {
     return;
   }
 
+  // 2b. Hardware-Abstracted Rotary Encoder / Dial (graceful touch degradation)
+  if (btn.type === 'encoder') {
+    const resolved = resolveButtonWithTemplate(btn);
+    el.style.setProperty('--key-bg', resolved.color || '#1e293b');
+    el.style.setProperty('--key-fg', resolved.text_color || '#ffffff');
+    el.innerHTML = `
+      <div class="encoder-split">
+        <span class="encoder-zone" data-step="-1">−</span>
+        <div class="encoder-center" data-step="0">
+          ${resolved.icon?.value ? `<div class="btn-icon-wrap" style="width:20px;height:20px;">${renderIconHTML(resolved.icon)}</div>` : ''}
+          <div class="btn-label">${escapeHtml(resolved.label || 'Dial')}</div>
+        </div>
+        <span class="encoder-zone" data-step="1">+</span>
+      </div>
+    `;
+    return;
+  }
+
   // 3. Standard Action / Toggle / Folder
-  const active = isToggleActive(btn);
-  const bg = active ? (btn.active_color || btn.color || '#dc2626') : (btn.color || '#18181b');
-  const label = active ? (btn.active_label || btn.label || '') : (btn.label || '');
-  const icon = active ? (btn.active_icon || btn.icon) : btn.icon;
+  const resolved = resolveButtonWithTemplate(btn);
+  const active = isToggleActive(resolved);
+  const bg = active ? (resolved.active_color || resolved.color || '#dc2626') : (resolved.color || '#18181b');
+  const label = active ? (resolved.active_label || resolved.label || '') : (resolved.label || '');
+  const icon = active ? (resolved.active_icon || resolved.icon) : resolved.icon;
 
   el.style.setProperty('--key-bg', bg);
+  el.style.setProperty('--key-fg', resolved.text_color || '#ffffff');
   el.classList.toggle('is-active', active);
-  el.classList.toggle('icon-cover', Boolean(btn.icon_fit === 'cover' && icon?.type === 'image' && icon?.value));
+  el.classList.toggle('icon-cover', Boolean(resolved.icon_fit === 'cover' && icon?.type === 'image' && icon?.value));
 
   let badge = '';
   if (btn.type === 'folder') {
@@ -775,6 +904,15 @@ function updateDynamicVisuals() {
       }
     });
   });
+
+  const activeLayer = getActiveGlobalLayer();
+  if (activeLayer && els.globalDockBar) {
+    Object.values(activeLayer.buttons || {}).forEach((btn) => {
+      if (!btn) return;
+      const el = els.globalDockBar.querySelector(`[data-btn-id="${CSS.escape(btn.id)}"]`);
+      if (el) applyButtonVisuals(el, btn);
+    });
+  }
 }
 
 function renderPageFooter() {
@@ -852,11 +990,16 @@ function attachKeyEvents(el, btn, isBack) {
       renderPageFooter();
       return;
     }
-    triggerButton(btn, false);
+    let stepDelta = 0;
+    if (btn && btn.type === 'encoder') {
+      const zone = e.target.closest('[data-step]');
+      stepDelta = zone ? Number(zone.dataset.step) || 0 : 0;
+    }
+    triggerButton(btn, false, stepDelta);
   });
 }
 
-function triggerButton(btn, resetTimer = false) {
+function triggerButton(btn, resetTimer = false, stepDelta = 0) {
   if (!btn) return;
 
   if (btn.type === 'folder') {
@@ -884,6 +1027,7 @@ function triggerButton(btn, resetTimer = false) {
       profile_id: state.profileId,
       button_id: btn.id,
       reset_timer: resetTimer,
+      step_delta: stepDelta,
     })
   );
 }
@@ -1065,6 +1209,25 @@ window.addEventListener('pointercancel', () => {
 
 els.profileSelect.addEventListener('change', (e) => {
   switchProfile(e.target.value, true);
+});
+
+if (els.profileLockBtn) {
+  els.profileLockBtn.addEventListener('click', () => {
+    state.profileLocked = !state.profileLocked;
+    els.profileLockBtn.textContent = state.profileLocked ? '🔒' : '🔓';
+    els.profileLockBtn.classList.toggle('locked', state.profileLocked);
+    els.profileLockBtn.title = state.profileLocked
+      ? 'Profile locked (auto-switch paused) — tap to unlock'
+      : 'Lock current profile (pause auto-switch)';
+    showToast(state.profileLocked ? 'Profile locked' : 'Auto-switch unlocked');
+  });
+}
+
+// Visibility-aware telemetry pausing: notify host when PWA/tab is hidden or visible
+document.addEventListener('visibilitychange', () => {
+  if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+    state.ws.send(JSON.stringify({ type: 'visibility', visible: !document.hidden }));
+  }
 });
 
 els.prevPageBtn.addEventListener('click', () => {

@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-Builds a fully standalone Windows installer (GlassDeck_<version>_x64-setup.exe)
+Builds a fully standalone Windows installer (Tactil_<version>_x64-setup.exe)
 with the Python FastAPI backend bundled as a PyInstaller sidecar (no Python required on target PC).
 #>
 $ErrorActionPreference = "Stop"
@@ -26,7 +26,7 @@ Write-Host "[1/2] Bundling standalone Python backend sidecar (PyInstaller)..." -
 $BinDir = Join-Path $Root "desktop\binaries"
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
 
-$SidecarName = "glassdeck-agent-x86_64-pc-windows-msvc"
+$SidecarName = "tactil-agent-x86_64-pc-windows-msvc"
 & $PyExe -m PyInstaller `
     --noconfirm `
     --clean `
@@ -55,6 +55,11 @@ $SidecarName = "glassdeck-agent-x86_64-pc-windows-msvc"
     --hidden-import backend.sys_monitor `
     --hidden-import backend.tray `
     --hidden-import backend.updater `
+    --hidden-import backend.vault `
+    --hidden-import backend.workspace_store `
+    --hidden-import backend.workflow_engine `
+    --hidden-import backend.plugin_runtime `
+    --hidden-import yaml `
     --hidden-import backend.win_audio `
     --hidden-import backend.win_input `
     --hidden-import backend.win_window `
@@ -81,7 +86,7 @@ $env:RUSTFLAGS = @(
     "-C link-arg=/GUARD:CF",
     "--remap-path-prefix=$CargoHome=/cargo",
     "--remap-path-prefix=$UserHome=/user",
-    "--remap-path-prefix=$Root=/glassdeck"
+    "--remap-path-prefix=$Root=/tactil"
 ) -join " "
 
 npx --yes @tauri-apps/cli@2 build --bundles nsis

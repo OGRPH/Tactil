@@ -70,6 +70,82 @@ function timerBtn(label, durationSec, color) {
   };
 }
 
+export const AI_PROFILE_PROMPT = `You are a Tactil Stream Deck profile generator for Windows.
+Generate a single, 100% valid JSON object that can be imported directly into Tactil (Import JSON -> Add / Merge Profiles).
+
+OUTPUT RULES:
+- Output ONLY raw valid JSON (no markdown commentary before or after).
+- Every button slot key inside \`buttons\` must be a string integer starting at "0" up to "(cols * rows) - 1".
+- Every \`id\` must be unique (prof_..., page_..., btn_...).
+- Do NOT include \`shell\` actions unless I explicitly ask for PowerShell/CMD commands.
+- Keep cols * rows <= 500 and folder nesting depth <= 6.
+
+EXACT JSON SCHEMA:
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "prof_unique_id",
+      "name": "Profile Name",
+      "cols": 5,
+      "rows": 3,
+      "auto_switch_apps": ["AppName.exe"],
+      "pages": [
+        {
+          "id": "page_unique_id",
+          "name": "Page 1 Name",
+          "buttons": {
+            "0": {
+              "id": "btn_unique_id",
+              "label": "Short Label",
+              "icon": { "type": "svg", "value": "zap" },
+              "color": "#1e3a8a",
+              "text_color": "#ffffff",
+              "col_span": 1,
+              "row_span": 1,
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["ctrl", "shift", "m"], "hold_ms": 45 }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
+
+VALID BUTTON TYPES:
+1. "action" — Runs \`action\`.
+2. "toggle" — Two-state button with active_label, active_icon, active_color, state_binding ("custom"|"mic_mute"|"master_mute"|"obs_record"|"obs_stream"|"obs_replay"|"obs_scene"|"obs_mute"|"app_mute"), action (and optional off_action).
+3. "widget" — Live tile with widget_kind ("cpu"|"ram"|"gpu"|"net"|"now_playing"|"clock").
+4. "timer" — Countdown timer with duration_sec (integer seconds).
+5. "folder" — Nested grid (slot "0" is auto Back) with folder: { "name": "...", "buttons": { "1": {...} } }.
+
+VALID ACTION TYPES:
+- hotkey: { "type": "hotkey", "keys": ["ctrl","shift","s"], "hold_ms": 45 }
+- text: { "type": "text", "text": "Hello", "mode": "type"|"paste", "press_enter": true|false, "restore_clipboard": true }
+- launch: { "type": "launch", "target": "https://... or C:\\\\Path\\\\App.exe", "args": "", "focus_if_running": true }
+- multi_action: { "type": "multi_action", "steps": [{ "delay_ms": 100, "action": {...} }] }
+- media: { "type": "media", "mode": "play_pause"|"next"|"prev"|"stop" }
+- volume: { "type": "volume", "mode": "up"|"down"|"set"|"mute"|"unmute"|"toggle_mute", "step": 6, "level": 50 }
+- mic: { "type": "mic", "mode": "toggle_mute"|"mute"|"unmute" }
+- app_volume: { "type": "app_volume", "app": "Discord.exe"|"Spotify.exe"|"__active__", "mode": "up"|"down"|"set"|"toggle_mute", "step": 10 }
+- audio_device: { "type": "audio_device", "mode": "cycle", "devices": [] }
+- window: { "type": "window", "mode": "snap_left"|"snap_right"|"next_monitor"|"maximize"|"minimize"|"toggle_topmost"|"minimize_others" }
+- display: { "type": "display", "mode": "monitors_off"|"toggle_dark_mode"|"display_extend"|"display_internal"|"display_external"|"display_clone" }
+- system: { "type": "system", "mode": "lock_pc" }
+- obs: { "type": "obs", "mode": "set_scene"|"toggle_record"|"toggle_stream"|"save_replay"|"toggle_replay"|"toggle_mute"|"toggle_source", "scene_name": "", "input_name": "", "source_name": "" }
+- soundboard: { "type": "soundboard", "mode": "play"|"stop_all", "filename": "", "volume": 1.0 }
+- webhook: { "type": "webhook", "url": "https://...", "method": "POST", "headers": {}, "body": "" }
+
+VALID SVG ICONS:
+mic, mic-off, volume-2, volume-1, volume-x, headphones, speaker, music, play, pause, square, skip-forward, skip-back, video, camera, radio, gamepad-2, message-square, bell, flame, zap, star, sparkles, heart, terminal, code, cpu, monitor, globe, lock, power, settings, keyboard, type, layers, webhook, home, folder, arrow-left, arrow-right, arrow-up, arrow-down, refresh-cw, sun, moon, clock, wifi, bookmark, clipboard, scissors, rocket (or emoji: { "type": "emoji", "value": "🚀" })
+
+MY REQUEST (FILL THIS IN):
+- App / Workflow: [e.g. Adobe Photoshop / Flight Simulator / Ableton Live / Excel]
+- Grid Size: [e.g. 5x3 or 6x4]
+- Number of Pages: [e.g. 1 or 2]
+- Must-Have Buttons: [list specific shortcuts, timers, widgets, or toggles]`;
+
 export const PRESET_PROFILES = [
   {
     key: 'productivity',

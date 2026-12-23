@@ -1,7 +1,7 @@
 """
 Lightweight async OBS Studio WebSocket v5 client (uses `websockets`, zero extra deps).
 Maintains live state (connected, current_scene, scenes, recording, streaming, replay_active,
-input_mutes) and pushes real-time events to iPadDeck.
+input_mutes) and pushes real-time events to Tactil.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 import websockets
 
-logger = logging.getLogger("glassdeck.obs")
+logger = logging.getLogger("tactil.obs")
 
 
 class OBSClient:
@@ -62,7 +62,9 @@ class OBSClient:
             port = max(1, min(65535, int(obs_cfg.get("port") or 4455)))
         except (TypeError, ValueError):
             port = 4455
-        password = str(obs_cfg.get("password") or "")
+        from backend.vault import vault
+
+        password = vault.resolve_string(str(obs_cfg.get("password") or ""))
         enabled = bool(obs_cfg.get("enabled", False))
 
         changed = (

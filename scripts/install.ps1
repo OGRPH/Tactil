@@ -1,17 +1,17 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-One-click installer for GlassDeck on Windows 10/11.
+One-click installer for Tactil on Windows 10/11.
 Checks Python, creates .venv & installs dependencies, configures the Private-LAN firewall rule,
-optionally builds GlassDeck.exe (if Rust/Cargo is available), creates optional Startup/Desktop shortcuts,
-and launches GlassDeck.
+optionally builds Tactil.exe (if Rust/Cargo is available), creates optional Startup/Desktop shortcuts,
+and launches Tactil.
 #>
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
 Write-Host "==========================================================" -ForegroundColor Cyan
-Write-Host "  GlassDeck — One-Click Windows Installer" -ForegroundColor Cyan
+Write-Host "  Tactil — One-Click Windows Installer" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host ""
 
@@ -61,31 +61,31 @@ if ($fwAns -eq "" -or $fwAns -match '^[Yy]') {
     Write-Host "Skipped firewall rule. You can run scripts\install_firewall.ps1 anytime later." -ForegroundColor Yellow
 }
 
-# 4. Build native GlassDeck.exe if Rust/Cargo is installed and binary isn't already present
-Write-Host "`n[4/5] Checking native desktop app (GlassDeck.exe)..." -ForegroundColor Cyan
-$NativeExe = Join-Path $Root "GlassDeck.exe"
+# 4. Build native Tactil.exe if Rust/Cargo is installed and binary isn't already present
+Write-Host "`n[4/5] Checking native desktop app (Tactil.exe)..." -ForegroundColor Cyan
+$NativeExe = Join-Path $Root "Tactil.exe"
 if (Test-Path $NativeExe) {
-    Write-Host "GlassDeck.exe is already present." -ForegroundColor Green
+    Write-Host "Tactil.exe is already present." -ForegroundColor Green
 } elseif (Get-Command cargo -ErrorAction SilentlyContinue) {
-    $buildAns = Read-Host "Rust (cargo) detected! Build native GlassDeck.exe desktop app now? (Y/n)"
+    $buildAns = Read-Host "Rust (cargo) detected! Build native Tactil.exe desktop app now? (Y/n)"
     if ($buildAns -eq "" -or $buildAns -match '^[Yy]') {
         & (Join-Path $PSScriptRoot "build_desktop.ps1")
     }
 } else {
-    Write-Host "Rust not installed — GlassDeck will run via Windows System Tray + your browser (no Rust required)." -ForegroundColor Gray
+    Write-Host "Rust not installed — Tactil will run via Windows System Tray + your browser (no Rust required)." -ForegroundColor Gray
 }
 
 # 5. Optional Desktop & Startup shortcuts
 Write-Host "`n[5/5] Shortcuts & Startup..." -ForegroundColor Cyan
-$startupAns = Read-Host "Start GlassDeck automatically when Windows signs in? (y/N)"
+$startupAns = Read-Host "Start Tactil automatically when Windows signs in? (y/N)"
 if ($startupAns -match '^[Yy]') {
     & (Join-Path $PSScriptRoot "install_startup.ps1")
 }
 
-$desktopAns = Read-Host "Create a GlassDeck shortcut on your Desktop? (Y/n)"
+$desktopAns = Read-Host "Create a Tactil shortcut on your Desktop? (Y/n)"
 if ($desktopAns -eq "" -or $desktopAns -match '^[Yy]') {
     $DesktopDir = [Environment]::GetFolderPath("Desktop")
-    $ShortcutPath = Join-Path $DesktopDir "GlassDeck.lnk"
+    $ShortcutPath = Join-Path $DesktopDir "Tactil.lnk"
     $WshShell = New-Object -ComObject WScript.Shell
     $Shortcut = $WshShell.CreateShortcut($ShortcutPath)
     if (Test-Path $NativeExe) {
@@ -96,7 +96,7 @@ if ($desktopAns -eq "" -or $desktopAns -match '^[Yy]') {
         $Shortcut.Arguments = "`"$(Join-Path $Root 'start_tray.vbs')`""
     }
     $Shortcut.WorkingDirectory = $Root
-    $Shortcut.Description = "GlassDeck"
+    $Shortcut.Description = "Tactil"
     $IconPath = Join-Path $Root "desktop\icons\icon.ico"
     if (Test-Path $IconPath) {
         $Shortcut.IconLocation = $IconPath
@@ -106,10 +106,10 @@ if ($desktopAns -eq "" -or $desktopAns -match '^[Yy]') {
 }
 
 Write-Host "`n==========================================================" -ForegroundColor Green
-Write-Host "  GlassDeck installation complete!" -ForegroundColor Green
+Write-Host "  Tactil installation complete!" -ForegroundColor Green
 Write-Host "==========================================================" -ForegroundColor Green
 
-$launchAns = Read-Host "Launch GlassDeck now? (Y/n)"
+$launchAns = Read-Host "Launch Tactil now? (Y/n)"
 if ($launchAns -eq "" -or $launchAns -match '^[Yy]') {
     if (Test-Path $NativeExe) {
         Start-Process -FilePath $NativeExe -WorkingDirectory $Root

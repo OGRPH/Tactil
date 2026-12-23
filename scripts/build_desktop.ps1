@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location (Join-Path $Root "desktop")
 
-Write-Host "Building hardened GlassDeck native Rust desktop app (Tauri v2)..." -ForegroundColor Cyan
+Write-Host "Building hardened Tactil native Rust desktop app (Tauri v2)..." -ForegroundColor Cyan
 
 # Strip local username/workspace paths from compiled binary and enforce DEP/ASLR/CFG
 $UserHome = $env:USERPROFILE
@@ -16,9 +16,9 @@ $env:RUSTFLAGS = @(
     "-C link-arg=/GUARD:CF",
     "--remap-path-prefix=$CargoHome=/cargo",
     "--remap-path-prefix=$UserHome=/user",
-    "--remap-path-prefix=$Root=/glassdeck"
+    "--remap-path-prefix=$Root=/tactil"
 ) -join " "
 
 cargo build --release
-Copy-Item "target\release\glassdeck-desktop.exe" (Join-Path $Root "GlassDeck.exe") -Force
-Write-Host "`nBuilt successfully: $(Join-Path $Root 'GlassDeck.exe')" -ForegroundColor Green
+Copy-Item "target\release\tactil-desktop.exe" (Join-Path $Root "Tactil.exe") -Force
+Write-Host "`nBuilt successfully: $(Join-Path $Root 'Tactil.exe')" -ForegroundColor Green

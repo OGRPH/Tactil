@@ -1,7 +1,7 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-Creates a Windows Defender Firewall inbound rule for iPadDeck on PRIVATE networks ONLY.
+Creates a Windows Defender Firewall inbound rule for Tactil on PRIVATE networks ONLY.
 Automatically prompts for Administrator (UAC) if not already elevated.
 #>
 param(
@@ -19,7 +19,7 @@ if (-not $isAdmin) {
     exit $LASTEXITCODE
 }
 
-$RuleName = "GlassDeck Local LAN (TCP $Port)"
+$RuleName = "Tactil Local LAN (TCP $Port)"
 
 try {
     Remove-NetFirewallRule -DisplayName $RuleName -ErrorAction SilentlyContinue | Out-Null
@@ -31,7 +31,7 @@ try {
         -Profile Private `
         -RemoteAddress LocalSubnet `
         -Action Allow `
-        -Description "Allows GlassDeck connections from your local Private Wi-Fi/LAN subnet only." | Out-Null
+        -Description "Allows Tactil connections from your local Private Wi-Fi/LAN subnet only." | Out-Null
     Write-Host "`n[OK] Windows Firewall rule added via NetSecurity: '$RuleName' (Private Profile + LocalSubnet only)." -ForegroundColor Green
 } catch {
     Write-Host "New-NetFirewallRule failed ($($_.Exception.Message)). Falling back to netsh..." -ForegroundColor Yellow

@@ -145,6 +145,12 @@ html, body {
   background: rgba(255, 255, 255, 0.14);
 }
 
+.icon-btn.locked {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
+
 .editor-nav-btn {
   display: inline-flex;
   align-items: center;
@@ -412,6 +418,82 @@ html, body {
   font-size: 13px;
   color: #fca5a5;
   min-height: 18px;
+}
+
+.global-dock {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 10px;
+  margin: 0 10px 6px;
+  border-radius: 16px;
+  background: rgba(24, 24, 27, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  min-height: 58px;
+  max-height: 76px;
+}
+
+.global-dock .deck-key {
+  min-height: 46px;
+  padding: 4px 6px;
+  gap: 2px;
+  border-radius: 12px;
+}
+
+.global-dock .btn-icon-wrap svg {
+  width: 20px;
+  height: 20px;
+}
+
+.global-dock .btn-label {
+  font-size: 10.5px;
+}
+
+.global-dock .metric-value {
+  font-size: 15px;
+}
+
+.global-dock .metric-sub {
+  font-size: 9px;
+}
+
+.deck-shell.multi-host-active {
+  border-top: 3px solid var(--host-accent, #38bdf8);
+}
+
+.encoder-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  gap: 4px;
+}
+
+.encoder-zone {
+  flex: 1 1 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  user-select: none;
+}
+
+.encoder-center {
+  flex: 1.4 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  overflow: hidden;
 }
 
 /* Portrait & Compact Device Optimization */

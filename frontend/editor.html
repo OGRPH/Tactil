@@ -3,15 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GlassDeck — Desktop Editor</title>
-  <link rel="stylesheet" href="/static/css/common.css?v=12" />
-  <link rel="stylesheet" href="/static/css/editor.css?v=12" />
+  <title>Tactil — Desktop Editor</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v=1" />
+  <link rel="shortcut icon" href="/static/icons/favicon.ico?v=1" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png?v=1" />
+  <link rel="stylesheet" href="/static/css/common.css?v=19" />
+  <link rel="stylesheet" href="/static/css/editor.css?v=19" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <span class="brand-badge">⌘</span>
-      <span>GlassDeck Editor</span>
+      <span class="brand-badge" style="padding:0;overflow:hidden;background:transparent;border:none;box-shadow:none;"><img src="/static/icons/icon-192.png?v=1" alt="Tactil" style="width:28px;height:28px;border-radius:7px;display:block;" /></span>
+      <span>Tactil Editor</span>
+      <button type="button" class="version-pill" id="appVersionPill" title="Click to check for updates">v1.0.0</button>
       <span class="client-pill" id="clientCountPill">0 devices connected</span>
       <div class="theme-switcher" id="themeSwitcher" role="group" aria-label="UI Theme">
         <button type="button" class="theme-pill active" data-ui-theme="liquid-glass">Glass</button>
@@ -24,6 +28,11 @@
         <input type="checkbox" id="autoSwitchToggle" />
         <span>Auto-Switch Profiles</span>
       </label>
+      <button class="btn" id="cmdPaletteBtn" title="Search profiles, tiles & actions (Ctrl+K)">⌘K Search</button>
+      <button class="btn" id="studioModalBtn" title="Reusable Key Templates & Global Dock Bar">Templates &amp; Dock</button>
+      <button class="btn" id="pluginsModalBtn" title="Sandboxed Plugins & Multi-Host Switcher">Plugins &amp; Hosts</button>
+      <button class="btn" id="historyModalBtn" title="Snapshots, Visual Diff, Rollback & Diagnostics">History</button>
+      <button class="btn" id="vaultModalBtn" title="Encrypted Windows DPAPI Secrets Vault">Secrets</button>
       <button class="btn" id="obsModalBtn">OBS Settings</button>
       <button class="btn" id="updateModalBtn">Updates</button>
       <button class="btn" id="pairModalBtn">Pair Device (QR)</button>
@@ -144,6 +153,8 @@
       <div class="stage-toolbar">
         <div class="breadcrumb-bar" id="editorBreadcrumb"></div>
         <div class="row" style="flex: 0 0 auto;">
+          <button class="btn sm" id="undoBtn" title="Undo (Ctrl+Z)" disabled>↶</button>
+          <button class="btn sm" id="redoBtn" title="Redo (Ctrl+Y)" disabled>↷</button>
           <button class="btn sm" id="orientationToggleBtn">Landscape</button>
           <button class="btn sm" id="openFolderBtn" style="display: none;">Open Folder ▸</button>
         </div>
@@ -230,11 +241,38 @@
     </div>
   </div>
 
+  <!-- Command Palette (Ctrl+K) -->
+  <div class="modal-backdrop hidden" id="cmdPaletteModal" style="align-items: flex-start; padding-top: 10vh;">
+    <div class="modal-card cmd-palette-card">
+      <input type="text" id="cmdPaletteInput" class="cmd-palette-input" placeholder="Jump to any profile, page, tile, or hotkey… (Esc to close)" autocomplete="off" />
+      <div class="cmd-palette-list" id="cmdPaletteList"></div>
+    </div>
+  </div>
+
+  <!-- Windows DPAPI Secrets Vault Modal -->
+  <div class="modal-backdrop hidden" id="vaultModal">
+    <div class="modal-card" style="max-width: 480px;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0; font-size: 18px;">Secrets Vault (Windows DPAPI)</h2>
+        <button class="btn sm" id="closeVaultModalBtn" style="flex: 0 0 auto;">✕</button>
+      </div>
+      <p style="margin: 0; font-size: 12.5px; color: var(--text-muted);">
+        Encrypted with your Windows user key (<code>vault.dpapi</code>) and never exported in JSON backups. Reference any secret in Webhooks or OBS using <code>{{secret:name}}</code>.
+      </p>
+      <div class="row">
+        <input type="text" id="vaultKeyInput" placeholder="Secret name (e.g. webhook_token)" />
+        <input type="password" id="vaultValInput" placeholder="Secret value" />
+        <button class="btn primary sm" id="vaultAddBtn" style="flex: 0 0 auto;">Save</button>
+      </div>
+      <div id="vaultKeyList" class="app-icon-list" style="max-height: 200px;"></div>
+    </div>
+  </div>
+
   <!-- GitHub Updates Modal -->
   <div class="modal-backdrop hidden" id="updateModal">
     <div class="modal-card" style="max-width: 480px;">
       <div class="row" style="justify-content: space-between;">
-        <h2 style="margin: 0; font-size: 18px;">GlassDeck Updates</h2>
+        <h2 style="margin: 0; font-size: 18px;">Tactil Updates</h2>
         <button class="btn sm" id="closeUpdateModalBtn" style="flex: 0 0 auto;">✕</button>
       </div>
       <div id="updateStatusBanner" class="url-box" style="text-align: center;">Checking GitHub for updates…</div>
@@ -243,7 +281,26 @@
         <button class="btn" id="recheckUpdateBtn">Check Again</button>
         <button class="btn primary" id="pullUpdateBtn" disabled>Pull Update from GitHub</button>
       </div>
-      <a class="btn" id="viewGithubReleaseLink" href="https://github.com/neekzki/GlassDeck/releases" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">View Releases on GitHub ↗</a>
+      <a class="btn" id="viewGithubReleaseLink" href="https://github.com/OGRPH/Tactil/releases" target="_blank" rel="noopener noreferrer" style="text-decoration: none;">View Releases on GitHub ↗</a>
+    </div>
+  </div>
+
+  <!-- Import JSON Mode Modal -->
+  <div class="modal-backdrop hidden" id="importModal">
+    <div class="modal-card" style="max-width: 460px;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0; font-size: 18px;">Import JSON Backup</h2>
+        <button class="btn sm" id="closeImportModalBtn" style="flex: 0 0 auto;">✕</button>
+      </div>
+      <div id="importSummaryBox" class="url-box" style="font-family: var(--font); font-size: 13px; line-height: 1.45;"></div>
+      <div id="importSecurityWarn" class="url-box hidden" style="font-family: var(--font); font-size: 12.5px; border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.12); color: #fde68a;"></div>
+      <p style="margin: 0; font-size: 12.5px; color: var(--text-muted);">
+        Choose <strong>Add / Merge</strong> to append these profiles alongside your current setup, or <strong>Replace All</strong> to overwrite your entire configuration.
+      </p>
+      <div class="row">
+        <button class="btn primary" id="importMergeBtn">Add / Merge Profiles</button>
+        <button class="btn danger" id="importReplaceBtn">Replace All</button>
+      </div>
     </div>
   </div>
 
@@ -252,18 +309,97 @@
     <div class="modal-card" style="max-width: 620px;">
       <div class="row" style="justify-content: space-between;">
         <h2 style="margin: 0; font-size: 18px;">Community Preset Profiles</h2>
-        <button class="btn sm" id="closePresetModalBtn" style="flex: 0 0 auto;">✕</button>
+        <div class="row" style="flex: 0 0 auto; gap: 6px;">
+          <button class="btn sm primary" id="copyAiPromptBtn" title="Copy a prompt template to paste into ChatGPT, Claude, or Gemini to generate custom Tactil JSON">✨ Copy AI Prompt</button>
+          <button class="btn sm" id="closePresetModalBtn" style="flex: 0 0 auto;">✕</button>
+        </div>
       </div>
       <p style="margin: 0; font-size: 13px; color: var(--text-muted);">
-        Popular Stream Deck layouts curated from Reddit (r/elgato, r/streamdeckprofiles, r/productivity). Click any preset to add it as a new profile.
+        Popular Stream Deck layouts curated from Reddit. Click any preset to add it, or click <strong>✨ Copy AI Prompt</strong> to have any AI generate a custom JSON profile for <strong>Import JSON</strong>.
       </p>
       <div class="preset-gallery" id="presetGallery"></div>
+    </div>
+  </div>
+
+  <!-- Templates & Global Dock Bar Modal -->
+  <div class="modal-backdrop hidden" id="studioModal">
+    <div class="modal-card" style="max-width: 660px; max-height: 85vh; overflow-y: auto;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0; font-size: 18px;">Key Templates &amp; Global Dock Bar</h2>
+        <button class="btn sm" id="closeStudioModalBtn" style="flex: 0 0 auto;">✕</button>
+      </div>
+      <div class="section-header" style="margin-top: 6px;">
+        <span>Reusable Key Templates</span>
+        <button class="btn sm primary" id="addTemplateBtn" type="button">+ New Template</button>
+      </div>
+      <p style="margin: 0; font-size: 12.5px; color: var(--text-muted);">
+        Edit a template once to update every non-overridden tile linked to it across all profiles. Tip: <strong>Shift+Click</strong> tiles on the grid to Bulk Edit.
+      </p>
+      <div id="templateList" class="panel-section" style="gap: 8px;"></div>
+      <div class="divider"></div>
+      <div class="section-header">
+        <span>Persistent Global Dock Bar</span>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="globalDockEnabledInput" />
+        <span>Pin Global Dock Bar (Mic, Audio Mute, Stop SFX, Clock) at the bottom of Touch Decks</span>
+      </label>
+      <div id="globalDockExcludeList" class="preset-chips" style="margin-top: 4px;"></div>
+    </div>
+  </div>
+
+  <!-- Snapshots, Diff, Rollback & Diagnostics Modal -->
+  <div class="modal-backdrop hidden" id="historyModal">
+    <div class="modal-card" style="max-width: 660px; max-height: 85vh; overflow-y: auto;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0; font-size: 18px;">Snapshot History, Diff &amp; Diagnostics</h2>
+        <button class="btn sm" id="closeHistoryModalBtn" style="flex: 0 0 auto;">✕</button>
+      </div>
+      <p style="margin: 0; font-size: 12.5px; color: var(--text-muted);">
+        Your deck is continuously mirrored to Git-friendly YAML files in <code>data/workspace/</code>. Create atomic snapshots, inspect visual diffs, or roll back in one click.
+      </p>
+      <div class="row">
+        <input type="text" id="snapshotLabelInput" placeholder="Snapshot label (e.g. Before Stream Setup)" />
+        <button class="btn primary" id="createSnapshotBtn" type="button" style="flex: 0 0 auto;">Create Snapshot</button>
+        <button class="btn" id="exportDiagnosticsBtn" type="button" style="flex: 0 0 auto;" title="Download redacted support & latency diagnostics JSON">Diagnostics</button>
+      </div>
+      <div id="snapshotList" class="panel-section" style="gap: 6px; max-height: 220px; overflow-y: auto;"></div>
+      <div id="snapshotDiffBox" class="url-box hidden" style="font-family: var(--font); font-size: 12.5px; max-height: 200px; overflow-y: auto;"></div>
+    </div>
+  </div>
+
+  <!-- Sandboxed Plugins & Multi-Host Switcher Modal -->
+  <div class="modal-backdrop hidden" id="pluginsModal">
+    <div class="modal-card" style="max-width: 660px; max-height: 85vh; overflow-y: auto;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 style="margin: 0; font-size: 18px;">Sandboxed Plugins &amp; Multi-Host Switcher</h2>
+        <button class="btn sm" id="closePluginsModalBtn" style="flex: 0 0 auto;">✕</button>
+      </div>
+      <div class="section-header" style="margin-top: 6px;">
+        <span>Sandboxed Plugin Workers (Windows Job Object Capped)</span>
+        <button class="btn sm" id="rescanPluginsBtn" type="button">↻ Rescan</button>
+      </div>
+      <p style="margin: 0; font-size: 12.5px; color: var(--text-muted);">
+        Plugins in <code>data/plugins/</code> run in isolated child processes with memory caps, declared permission scopes, and automatic crash quarantine.
+      </p>
+      <div id="pluginList" class="panel-section" style="gap: 8px;"></div>
+      <div class="divider"></div>
+      <div class="section-header">
+        <span>Multi-Host Registry (Switch Active PC on Touch Deck)</span>
+      </div>
+      <div class="row">
+        <input type="text" id="hostNameInput" placeholder="Host Name (e.g. Streaming PC)" />
+        <input type="text" id="hostUrlInput" placeholder="http://192.168.1.42:8420" />
+        <input type="color" id="hostColorInput" value="#38bdf8" style="padding:2px;height:32px;flex:0 0 42px;" title="Host Accent Color" />
+        <button class="btn primary" id="addHostBtn" type="button" style="flex:0 0 auto;">Add</button>
+      </div>
+      <div id="hostList" class="panel-section" style="gap: 6px;"></div>
     </div>
   </div>
 
   <div class="context-menu hidden" id="contextMenu" role="menu"></div>
   <div class="toast-container" id="toastContainer"></div>
 
-  <script type="module" src="/static/js/editor.js?v=13"></script>
+  <script type="module" src="/static/js/editor.js?v=19"></script>
 </body>
 </html>

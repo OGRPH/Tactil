@@ -1,5 +1,5 @@
 """
-iPadDeck Local Windows Agent Entrypoint.
+Tactil Local Windows Agent Entrypoint.
 Displays LAN URL, 6-digit Pairing PIN, and scannable ASCII QR code on startup.
 Supports optional --tray mode to run cleanly in the Windows system tray.
 """
@@ -41,7 +41,7 @@ def print_startup_banner(port: int, show_qr: bool = True) -> None:
     pair_url = f"http://{primary_ip}:{port}/?pin={pin}"
 
     print("\n" + "=" * 58)
-    print("  GlassDeck — Local-Network Stream Deck for Windows")
+    print("  Tactil — Local-Network Stream Deck for Windows")
     print("=" * 58)
     print(f"  Desktop Editor : http://localhost:{port}/editor")
     for ip in lan_ips:
@@ -78,14 +78,19 @@ def _ensure_stdio() -> None:
 
 def main() -> None:
     _ensure_stdio()
-    parser = argparse.ArgumentParser(description="Run GlassDeck local Windows agent.")
-    parser.add_argument("--port", type=int, default=int(os.environ.get("GLASSDECK_PORT") or os.environ.get("IPADDECK_PORT") or "8420"), help="Port to listen on (default: 8420)")
+    parser = argparse.ArgumentParser(description="Run Tactil local Windows agent.")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("TACTIL_PORT") or os.environ.get("TACTIL_PORT") or "8420"), help="Port to listen on (default: 8420)")
     parser.add_argument("--host", default="0.0.0.0", help="Bind address (default: 0.0.0.0, LAN-only enforced by middleware)")
     parser.add_argument("--tray", action="store_true", help="Run in Windows system tray")
     parser.add_argument("--no-qr", action="store_true", help="Skip ASCII QR code in terminal")
+    parser.add_argument("--safe-mode", action="store_true", help="Launch in Safe Mode (disables shell actions & auto-switch)")
     args = parser.parse_args()
 
-    os.environ["GLASSDECK_PORT"] = str(args.port)
+    if args.safe_mode:
+        os.environ["TACTIL_SAFE_MODE"] = "1"
+        print("  [SAFE MODE] Shell actions and auto-switching disabled for diagnostics.")
+
+    os.environ["TACTIL_PORT"] = str(args.port)
     app_main.SERVER_PORT = args.port
 
     ensure_pwa_icons()

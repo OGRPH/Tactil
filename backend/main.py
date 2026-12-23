@@ -1,5 +1,5 @@
 """
-FastAPI backend for iPadDeck:
+FastAPI backend for Tactil:
 - Strict LAN-only IP filtering (RFC1918 + loopback + link-local)
 - Pairing PIN & session token authentication (localhost desktop editor auto-trusted)
 - Ultra-low-latency WebSocket hub for button triggers & real-time Windows state sync
@@ -30,12 +30,14 @@ from fastapi.staticfiles import StaticFiles
 
 from backend import now_playing, updater, win_audio, win_window
 from backend.actions import ActionExecutor
-from backend.config_store import BASE_DIR, RESOURCE_DIR, UPLOADS_DIR, ConfigStore
+from backend.config_store import BASE_DIR, DATA_DIR, RESOURCE_DIR, UPLOADS_DIR, ConfigStore
 from backend.obs_client import obs_client
+from backend.plugin_runtime import PluginSupervisor
 from backend.soundboard import ALLOWED_AUDIO_EXTS, MAX_AUDIO_BYTES, SOUNDS_DIR, soundboard
 from backend.sys_monitor import sys_monitor
+from backend.vault import vault
 
-logger = logging.getLogger("glassdeck")
+logger = logging.getLogger("tactil")
 
 FRONTEND_DIR = RESOURCE_DIR / "frontend"
 ALLOWED_UPLOAD_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico"}
@@ -73,7 +75,7 @@ store = ConfigStore()
 executor = ActionExecutor()
 
 # Runtime server port (set by run.py)
-SERVER_PORT = int(os.environ.get("GLASSDECK_PORT") or os.environ.get("IPADDECK_PORT") or "8420")
+SERVER_PORT = int(os.environ.get("TACTIL_PORT") or os.environ.get("TACTIL_PORT") or "8420")
 
 
 ALLOWED_LAN_NETWORKS = (
@@ -256,6 +258,8 @@ class ConnectionHub:
     def __init__(self) -> None:
         self.clients: Set[WebSocket] = set()
         self.client_is_loopback: Dict[WebSocket, bool] = {}
+        self.client_visible: Dict[WebSocket, bool] = {}
+        self.client_caps: Dict[WebSocket, Dict[str, Any]] = {}
         self.last_audio: Dict[str, Any] = {}
         self.last_sessions: List[Dict[str, Any]] = []
         self.last_now_playing: Dict[str, Any] = {}
@@ -268,10 +272,16 @@ class ConnectionHub:
         await ws.accept()
         self.clients.add(ws)
         self.client_is_loopback[ws] = is_loopback
+        self.client_visible[ws] = True
 
     def disconnect(self, ws: WebSocket) -> None:
         self.clients.discard(ws)
         self.client_is_loopback.pop(ws, None)
+        self.client_visible.pop(ws, None)
+        self.client_caps.pop(ws, None)
+
+    def has_visible_client(self) -> bool:
+        return any(self.client_visible.get(ws, True) for ws in self.clients)
 
     async def disconnect_remote_clients(self, code: int = 4401, reason: str = "Revoked") -> None:
         for ws in list(self.clients):
@@ -301,6 +311,11 @@ class ConnectionHub:
         tick = 0
         while True:
             try:
+                # Pause expensive GPU/SMTC/audio polling when no deck client is visible
+                if not self.clients or not self.has_visible_client():
+                    await asyncio.sleep(1.0)
+                    continue
+
                 tick += 1
                 audio = await asyncio.to_thread(win_audio.get_audio_state)
                 fg = await asyncio.to_thread(win_window.get_foreground_app)
@@ -350,7 +365,7 @@ class ConnectionHub:
 
                 # Automatic profile switching based on foreground Windows app
                 cfg = store.get_config()
-                if cfg.get("settings", {}).get("auto_switch_enabled", True):
+                if os.environ.get("TACTIL_SAFE_MODE") != "1" and cfg.get("settings", {}).get("auto_switch_enabled", True):
                     proc = (fg.get("process") or "").lower()
                     title = (fg.get("title") or "").lower()
                     if proc and proc != self.last_matched_process:
@@ -383,6 +398,19 @@ class ConnectionHub:
 
 
 hub = ConnectionHub()
+plugin_supervisor = PluginSupervisor(DATA_DIR / "plugins")
+
+executor.set_context_providers(
+    state_provider=lambda: {
+        "obs": obs_client.get_state(),
+        "audio": hub.last_audio,
+        "window": hub.last_foreground,
+        "toggles": executor.get_toggle_states(),
+        "metrics": hub.last_metrics,
+    },
+    global_vars_provider=lambda: store.get_config().get("variables") or {},
+    plugin_invoker=plugin_supervisor.invoke_plugin,
+)
 
 
 @asynccontextmanager
@@ -400,9 +428,10 @@ async def lifespan(_app: FastAPI):
         except asyncio.CancelledError:
             pass
         await obs_client.stop()
+        await plugin_supervisor.stop_all()
 
 
-app = FastAPI(title="GlassDeck Local Agent", lifespan=lifespan)
+app = FastAPI(title="Tactil Local Agent", lifespan=lifespan)
 
 
 @app.middleware("http")
@@ -411,7 +440,7 @@ async def lan_only_middleware(request: Request, call_next):
     if not is_local_or_lan_ip(client_host):
         return JSONResponse(
             status_code=403,
-            content={"detail": "Access denied: GlassDeck is restricted to local LAN only."},
+            content={"detail": "Access denied: Tactil is restricted to local LAN only."},
         )
 
     # Prevent DNS rebinding via Host header allowlist
@@ -430,7 +459,7 @@ async def lan_only_middleware(request: Request, call_next):
 
     # Require custom CSRF header on all state-changing HTTP methods
     if request.method in ("POST", "PUT", "DELETE", "PATCH"):
-        if request.headers.get("x-glassdeck-request") != "1":
+        if request.headers.get("x-tactil-request") != "1":
             return JSONResponse(
                 status_code=403,
                 content={"detail": "Missing required CSRF header."},
@@ -449,9 +478,9 @@ async def lan_only_middleware(request: Request, call_next):
 
 def _get_request_token(request: Request) -> Optional[str]:
     return (
-        request.cookies.get("glassdeck_token")
-        or request.cookies.get("opendeck_token")
-        or request.cookies.get("ipaddeck_token")
+        request.cookies.get("tactil_token")
+        or request.cookies.get("tactil_token")
+        or request.cookies.get("tactil_token")
         or request.headers.get("X-Deck-Token")
     )
 
@@ -538,6 +567,9 @@ async def api_info(request: Request):
     payload: Dict[str, Any] = {
         "authenticated": True,
         "is_localhost": local,
+        "version": updater.APP_VERSION,
+        "safe_mode": os.environ.get("TACTIL_SAFE_MODE") == "1",
+        "latency": executor.get_latency_stats(),
         "port": port,
         "lan_urls": [f"http://{ip}:{port}" for ip in lan_ips],
         "editor_url": f"http://localhost:{port}/editor",
@@ -571,7 +603,7 @@ async def api_pair(request: Request):
     _clear_pair_failures(client_ip)
     resp = JSONResponse({"ok": True})
     resp.set_cookie(
-        "glassdeck_token",
+        "tactil_token",
         token,
         max_age=60 * 60 * 24 * 365,
         httponly=True,
@@ -650,6 +682,37 @@ async def api_check_updates(request: Request):
 async def api_apply_update(request: Request):
     _require_auth(request, localhost_only=True)
     return await updater.apply_update()
+
+
+# ---------- Windows DPAPI Secrets Vault (Localhost Only) ----------
+
+
+@app.get("/api/vault/keys")
+async def api_vault_list(request: Request):
+    _require_auth(request, localhost_only=True)
+    return {"keys": vault.list_keys()}
+
+
+@app.post("/api/vault/set")
+async def api_vault_set(request: Request):
+    _require_auth(request, localhost_only=True)
+    body = await _read_json_body(request, max_bytes=8192)
+    name = str(body.get("name", "")).strip()
+    value = str(body.get("value", ""))
+    if not name or not value:
+        raise HTTPException(status_code=400, detail="Secret name and value are required")
+    try:
+        vault.set_secret(name, value)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "keys": vault.list_keys()}
+
+
+@app.delete("/api/vault/{name}")
+async def api_vault_delete(name: str, request: Request):
+    _require_auth(request, localhost_only=True)
+    vault.delete_secret(name.strip())
+    return {"ok": True, "keys": vault.list_keys()}
 
 
 # ---------- Custom Icon Uploads ----------
@@ -788,8 +851,8 @@ def _extract_windows_icon_to_png(target_path: str) -> Dict[str, Any]:
 
     ps_script = r"""
 Add-Type -AssemblyName System.Drawing
-$target = $env:GLASSDECK_ICON_SRC
-$outPath = $env:GLASSDECK_ICON_OUT
+$target = $env:TACTIL_ICON_SRC
+$outPath = $env:TACTIL_ICON_OUT
 if ($target.ToLower().EndsWith('.lnk')) {
   $ws = New-Object -ComObject WScript.Shell
   $sc = $ws.CreateShortcut($target)
@@ -808,8 +871,8 @@ $bmp.Dispose()
 $icon.Dispose()
 """
     env = os.environ.copy()
-    env["GLASSDECK_ICON_SRC"] = str(src)
-    env["GLASSDECK_ICON_OUT"] = str(dest)
+    env["TACTIL_ICON_SRC"] = str(src)
+    env["TACTIL_ICON_OUT"] = str(dest)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     res = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
@@ -969,6 +1032,138 @@ async def api_test_action(request: Request):
     return res
 
 
+# ---------- Snapshots, Diff & Rollback (Git-Friendly Workspace) ----------
+
+
+@app.get("/api/snapshots")
+async def api_list_snapshots(request: Request):
+    _require_auth(request, localhost_only=True)
+    return {"snapshots": store.list_snapshots()}
+
+
+@app.post("/api/snapshots")
+async def api_create_snapshot(request: Request):
+    _require_auth(request, localhost_only=True)
+    body = await _read_json_body(request, max_bytes=4096, allow_empty=True)
+    label = str(body.get("label") or "Manual Snapshot").strip()[:80]
+    snap = store.create_snapshot(label=label)
+    return {"ok": True, "snapshot": snap, "snapshots": store.list_snapshots()}
+
+
+@app.get("/api/snapshots/{snap_id}/diff")
+async def api_diff_snapshot(snap_id: str, request: Request):
+    _require_auth(request, localhost_only=True)
+    res = store.diff_snapshot(snap_id)
+    if not res:
+        raise HTTPException(status_code=404, detail="Snapshot not found")
+    return res
+
+
+@app.post("/api/snapshots/{snap_id}/rollback")
+async def api_rollback_snapshot(snap_id: str, request: Request):
+    _require_auth(request, localhost_only=True)
+    restored = store.rollback_snapshot(snap_id)
+    if not restored:
+        raise HTTPException(status_code=404, detail="Snapshot not found")
+    public_cfg = store.get_public_config()
+    await hub.broadcast({"type": "config_updated", "config": public_cfg})
+    return {"ok": True, "config": public_cfg, "snapshots": store.list_snapshots()}
+
+
+# ---------- DAG Workflow Runner & Dry-Run Debugger ----------
+
+
+@app.post("/api/workflows/run")
+async def api_run_workflow(request: Request):
+    _require_auth(request, localhost_only=True)
+    body = await _read_json_body(request, max_bytes=256 * 1024)
+    workflow = body.get("workflow")
+    if not isinstance(workflow, dict):
+        raise HTTPException(status_code=400, detail="Missing 'workflow' object")
+    dry_run = bool(body.get("dry_run", True))
+    if bool(body.get("validate_only", False)):
+        from backend.workflow_engine import validate_workflow
+        ok, errs = validate_workflow(workflow)
+        return {"ok": ok, "validation_errors": errs}
+    return await executor.execute_workflow(workflow, dry_run=dry_run)
+
+
+# ---------- Redacted Diagnostics & Safe Mode Bundle ----------
+
+
+@app.get("/api/diagnostics/bundle")
+async def api_diagnostics_bundle(request: Request):
+    _require_auth(request, localhost_only=True)
+    import platform
+    import sys as _sys
+
+    cfg = store.get_public_config()
+    profiles = cfg.get("profiles") or []
+    tile_count = sum(len(pg.get("buttons") or {}) for p in profiles for pg in (p.get("pages") or []))
+    return {
+        "schema_version": 2,
+        "app_version": updater.APP_VERSION,
+        "safe_mode": os.environ.get("TACTIL_SAFE_MODE") == "1",
+        "os": platform.system(),
+        "os_release": platform.release(),
+        "python_version": _sys.version.split()[0],
+        "connected_clients": len(hub.clients),
+        "visible_clients": sum(1 for ws in hub.clients if hub.client_visible.get(ws, True)),
+        "latency": executor.get_latency_stats(),
+        "counts": {
+            "profiles": len(profiles),
+            "tiles": tile_count,
+            "templates": len(cfg.get("templates") or []),
+            "global_layers": len(cfg.get("global_layers") or []),
+            "vault_keys": len(vault.list_keys()),
+            "snapshots": len(store.list_snapshots()),
+            "plugins": len(plugin_supervisor.list_plugins()),
+        },
+        "client_capabilities": list(hub.client_caps.values()),
+        "obs_connected": bool(obs_client.get_state().get("connected")),
+        "redacted_fields": ["vault.dpapi", "auth.json", "lan_ips", "obs.password", "user_paths"],
+    }
+
+
+# ---------- Sandboxed Plugin Runtime API ----------
+
+
+@app.get("/api/plugins")
+async def api_list_plugins(request: Request):
+    _require_auth(request, localhost_only=True)
+    return {"plugins": plugin_supervisor.list_plugins()}
+
+
+@app.post("/api/plugins/rescan")
+async def api_rescan_plugins(request: Request):
+    _require_auth(request, localhost_only=True)
+    return {"ok": True, "plugins": plugin_supervisor.rescan()}
+
+
+@app.post("/api/plugins/{plugin_id}/start")
+async def api_start_plugin(plugin_id: str, request: Request):
+    _require_auth(request, localhost_only=True)
+    res = await plugin_supervisor.start_plugin(plugin_id)
+    return {**res, "plugins": plugin_supervisor.list_plugins()}
+
+
+@app.post("/api/plugins/{plugin_id}/stop")
+async def api_stop_plugin(plugin_id: str, request: Request):
+    _require_auth(request, localhost_only=True)
+    res = await plugin_supervisor.stop_plugin(plugin_id)
+    return {**res, "plugins": plugin_supervisor.list_plugins()}
+
+
+@app.post("/api/plugins/{plugin_id}/invoke")
+async def api_invoke_plugin(plugin_id: str, request: Request):
+    _require_auth(request, localhost_only=True)
+    body = await _read_json_body(request, max_bytes=32 * 1024, allow_empty=True)
+    cmd = str(body.get("command") or "greet").strip()
+    params = body.get("params") if isinstance(body.get("params"), dict) else {}
+    res = await plugin_supervisor.invoke_plugin(plugin_id, cmd, params)
+    return {**res, "plugins": plugin_supervisor.list_plugins()}
+
+
 # ---------- Real-Time WebSocket Hub ----------
 
 
@@ -985,9 +1180,9 @@ async def websocket_endpoint(ws: WebSocket):
 
     is_local = is_loopback_ip(client_host)
     token = (
-        ws.cookies.get("glassdeck_token")
-        or ws.cookies.get("opendeck_token")
-        or ws.cookies.get("ipaddeck_token")
+        ws.cookies.get("tactil_token")
+        or ws.cookies.get("tactil_token")
+        or ws.cookies.get("tactil_token")
     )
     if not is_local and not store.is_valid_token(token):
         await ws.close(code=4401, reason="Unauthorized")
@@ -1053,12 +1248,13 @@ async def websocket_endpoint(ws: WebSocket):
                 profile_id = str(msg.get("profile_id", ""))[:64]
                 button_id = str(msg.get("button_id", ""))[:64]
                 reset_timer = bool(msg.get("reset_timer", False))
+                step_delta = int(msg.get("step_delta", 0) or 0)
                 button = store.find_button(profile_id, button_id)
                 if not button:
                     await ws.send_json({"type": "trigger_result", "req_id": req_id, "button_id": button_id, "ok": False, "error": "Button not found"})
                     continue
                 try:
-                    result = await executor.execute_button(button, reset_timer=reset_timer)
+                    result = await executor.execute_button(button, reset_timer=reset_timer, step_delta=step_delta)
                 except Exception as exc:
                     logger.exception("Error executing button %s", button_id)
                     result = {"ok": False, "error": "Action execution failed"}
@@ -1070,6 +1266,7 @@ async def websocket_endpoint(ws: WebSocket):
                         "button_id": button_id,
                         "result": result,
                         "ok": bool(result.get("ok", True)),
+                        "warning": result.get("warning", ""),
                     }
                 )
 
@@ -1095,7 +1292,16 @@ async def websocket_endpoint(ws: WebSocket):
                     )
             elif mtype == "manual_profile_select":
                 # Allow user to override auto-switched profile without bouncing back immediately
-                hub.auto_switched_profile = str(msg.get("profile_id", ""))
+                hub.auto_switched_profile = str(msg.get("profile_id", ""))[:64]
+            elif mtype == "visibility":
+                hub.client_visible[ws] = bool(msg.get("visible", True))
+            elif mtype == "hello":
+                caps = msg.get("capabilities") if isinstance(msg.get("capabilities"), dict) else {}
+                hub.client_caps[ws] = {
+                    "protocol": int(msg.get("protocol", 2) or 2),
+                    "device_id": str(msg.get("device_id") or "client")[:64],
+                    "capabilities": caps,
+                }
     except WebSocketDisconnect:
         hub.disconnect(ws)
     except Exception:

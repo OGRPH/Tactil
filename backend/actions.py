@@ -1,5 +1,5 @@
 """
-Action execution engine for iPadDeck.
+Action execution engine for Tactil.
 Dispatches hotkeys, multi-action macros, app launches, media/volume/mic/audio device controls,
 text snippets, PowerShell/CMD scripts, HTTP webhooks, and toggle state transitions.
 """
@@ -8,15 +8,19 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import subprocess
 import time
-from typing import Any, Dict
+from collections import deque
+from typing import Any, Callable, Deque, Dict, Optional
 
 import httpx
 
 from backend import win_audio, win_input, win_window
 from backend.obs_client import obs_client
 from backend.soundboard import soundboard
+from backend.vault import vault
+from backend.workflow_engine import run_workflow
 
 
 class ActionExecutor:
@@ -26,6 +30,32 @@ class ActionExecutor:
         self.toggle_states: Dict[str, bool] = {}
         # btn_id -> {"duration_sec": int, "remaining_sec": float, "running": bool, "started_at": float, "finished": bool}
         self.timers: Dict[str, Dict[str, Any]] = {}
+        self._latency_ms: Deque[float] = deque(maxlen=200)
+        self._state_provider: Optional[Callable[[], Dict[str, Any]]] = None
+        self._global_vars_provider: Optional[Callable[[], Dict[str, Any]]] = None
+        self._plugin_invoker: Optional[Callable[[str, str, Dict[str, Any]], Any]] = None
+
+    def set_context_providers(
+        self,
+        state_provider: Callable[[], Dict[str, Any]],
+        global_vars_provider: Callable[[], Dict[str, Any]],
+        plugin_invoker: Optional[Callable[[str, str, Dict[str, Any]], Any]] = None,
+    ) -> None:
+        self._state_provider = state_provider
+        self._global_vars_provider = global_vars_provider
+        self._plugin_invoker = plugin_invoker
+
+    def get_latency_stats(self) -> Dict[str, Any]:
+        if not self._latency_ms:
+            return {"count": 0, "p50_ms": 0.0, "p95_ms": 0.0}
+        ordered = sorted(self._latency_ms)
+        n = len(ordered)
+        p50 = ordered[int(0.5 * (n - 1))]
+        p95 = ordered[int(0.95 * (n - 1))]
+        return {"count": n, "p50_ms": round(p50, 2), "p95_ms": round(p95, 2)}
+
+    def _record_latency(self, started: float) -> None:
+        self._latency_ms.append((time.monotonic() - started) * 1000.0)
 
     def get_toggle_states(self) -> Dict[str, bool]:
         return dict(self.toggle_states)
@@ -81,10 +111,40 @@ class ActionExecutor:
 
         return {"ok": True, "type": "timer", "timer": self.get_timer_states().get(btn_id)}
 
-    async def execute_button(self, button: Dict[str, Any], reset_timer: bool = False) -> Dict[str, Any]:
-        """Execute a button definition (handling toggle, live widget, timer, or normal action)."""
+    async def execute_button(
+        self,
+        button: Dict[str, Any],
+        reset_timer: bool = False,
+        step_delta: int = 0,
+    ) -> Dict[str, Any]:
+        """Execute a button definition (handling toggle, live widget, timer, workflow, encoder, or normal action)."""
+        t0 = time.monotonic()
+        try:
+            return await self._execute_button_inner(button, reset_timer=reset_timer, step_delta=step_delta)
+        finally:
+            self._record_latency(t0)
+
+    async def _execute_button_inner(
+        self,
+        button: Dict[str, Any],
+        reset_timer: bool = False,
+        step_delta: int = 0,
+    ) -> Dict[str, Any]:
         btn_type = button.get("type", "action")
         btn_id = button.get("id", "")
+
+        if btn_type == "encoder":
+            if step_delta > 0:
+                act = button.get("step_up_action") or {"type": "volume", "mode": "up", "step": 4}
+            elif step_delta < 0:
+                act = button.get("step_down_action") or {"type": "volume", "mode": "down", "step": 4}
+            else:
+                act = button.get("press_action") or button.get("action") or {"type": "volume", "mode": "toggle_mute"}
+            return await self.execute_action(act)
+
+        if btn_type == "workflow":
+            wf = button.get("workflow") or (button.get("action") or {}).get("workflow") or {}
+            return await self.execute_workflow(wf, dry_run=False)
 
         if btn_type == "timer":
             dur = int((button.get("action") or {}).get("duration_sec") or button.get("duration_sec") or 300)
@@ -129,6 +189,18 @@ class ActionExecutor:
         atype = (action.get("type") or "").strip().lower()
         if not atype or atype == "none":
             return {"ok": True, "noop": True}
+
+        if atype == "workflow":
+            wf = action.get("workflow") or action
+            return await self.execute_workflow(wf, dry_run=bool(action.get("dry_run", False)))
+
+        if atype == "plugin":
+            if not self._plugin_invoker:
+                return {"ok": False, "error": "Plugin runtime is not initialized"}
+            pid = str(action.get("plugin_id") or "").strip()
+            cmd = str(action.get("command") or "greet").strip()
+            params = action.get("params") if isinstance(action.get("params"), dict) else {}
+            return await self._plugin_invoker(pid, cmd, params)
 
         if atype == "hotkey":
             keys = action.get("keys") or []
@@ -274,6 +346,11 @@ class ActionExecutor:
                 str(action.get("device", "")),
                 bool(action.get("also_monitor", False)),
                 bool(action.get("stop_previous", False)),
+                int(action.get("fade_in_ms", 0) or 0),
+                int(action.get("fade_out_ms", 0) or 0),
+                action.get("duck_apps") or [],
+                int(action.get("duck_pct", 35) or 35),
+                int(action.get("duck_release_ms", 350) or 350),
             )
 
         if atype == "obs":
@@ -289,8 +366,21 @@ class ActionExecutor:
 
         return {"ok": False, "error": f"Unsupported action type: {atype}"}
 
+    async def execute_workflow(self, workflow: Dict[str, Any], dry_run: bool = False) -> Dict[str, Any]:
+        state_fn = self._state_provider or (lambda: {"obs": obs_client.get_state(), "toggles": self.get_toggle_states()})
+        gvars = self._global_vars_provider() if self._global_vars_provider else {}
+        return await run_workflow(
+            workflow,
+            execute_action_fn=lambda act: self.execute_action(act, _depth=1),
+            state_provider_fn=state_fn,
+            global_vars=gvars,
+            dry_run=dry_run,
+        )
+
     @staticmethod
     def _run_shell(shell_kind: str, command: str, hidden: bool) -> Dict[str, Any]:
+        if os.environ.get("TACTIL_SAFE_MODE") == "1":
+            return {"ok": False, "error": "Shell actions are disabled in Safe Mode (--safe-mode)"}
         creationflags = subprocess.CREATE_NO_WINDOW if hidden else subprocess.CREATE_NEW_CONSOLE
         if shell_kind == "cmd":
             cmd = ["cmd.exe", "/c", command]
@@ -310,6 +400,7 @@ class ActionExecutor:
         from urllib.parse import urlparse
         import ipaddress as _ipaddress
 
+        url = vault.resolve_string(url)
         parsed = urlparse(url)
         if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
             return {"ok": False, "error": "Webhook URL must use http:// or https://"}
@@ -328,16 +419,21 @@ class ActionExecutor:
         safe_method = method.upper() if method.upper() in allowed_methods else "POST"
         safe_timeout = max(0.5, min(15.0, float(timeout_s or 5.0)))
 
-        req_headers = {str(k): str(v) for k, v in headers.items()} if isinstance(headers, dict) else {}
+        req_headers = (
+            {str(k): vault.resolve_string(str(v)) for k, v in headers.items()}
+            if isinstance(headers, dict)
+            else {}
+        )
         content = None
         json_payload = None
         if isinstance(body, (dict, list)):
-            json_payload = body
+            json_payload = vault.resolve_value(body)
         elif isinstance(body, str) and body.strip():
+            resolved_body = vault.resolve_string(body)
             try:
-                json_payload = json.loads(body)
+                json_payload = json.loads(resolved_body)
             except Exception:
-                content = body.encode("utf-8")
+                content = resolved_body.encode("utf-8")
 
         import ssl
 

@@ -1,0 +1,471 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "prof_futures_tv",
+      "name": "Futures & TradingView",
+      "cols": 6,
+      "rows": 4,
+      "auto_switch_apps": [
+        "TradingView.exe",
+        "NinjaTrader.exe",
+        "Tradovate.exe",
+        "Quantower.exe"
+      ],
+      "pages": [
+        {
+          "id": "page_tv_exec",
+          "name": "Execution & Chart",
+          "buttons": {
+            "0": {
+              "id": "btn_tv_buy",
+              "label": "BUY MKT",
+              "icon": { "type": "svg", "value": "arrow-up" },
+              "color": "#15803d",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["shift", "b"], "hold_ms": 50 }
+            },
+            "1": {
+              "id": "btn_tv_sell",
+              "label": "SELL MKT",
+              "icon": { "type": "svg", "value": "arrow-down" },
+              "color": "#b91c1c",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["shift", "s"], "hold_ms": 50 }
+            },
+            "2": {
+              "id": "btn_tv_alert",
+              "label": "Add Alert",
+              "icon": { "type": "svg", "value": "bell" },
+              "color": "#9a3412",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["alt", "a"], "hold_ms": 45 }
+            },
+            "3": {
+              "id": "btn_tv_reset",
+              "label": "Reset Chart",
+              "icon": { "type": "svg", "value": "refresh-cw" },
+              "color": "#1e293b",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["alt", "r"], "hold_ms": 45 }
+            },
+            "4": {
+              "id": "btn_tv_snap",
+              "label": "TV Snapshot",
+              "icon": { "type": "svg", "value": "camera" },
+              "color": "#0f766e",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["alt", "s"], "hold_ms": 45 }
+            },
+            "5": {
+              "id": "btn_tv_snip",
+              "label": "Journal Snip",
+              "icon": { "type": "svg", "value": "scissors" },
+              "color": "#065f46",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["win", "shift", "s"], "hold_ms": 45 }
+            },
+            "6": {
+              "id": "btn_tf_1m",
+              "label": "1m",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#1e3a8a",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "1", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "7": {
+              "id": "btn_tf_5m",
+              "label": "5m",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#1d4ed8",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "5", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "8": {
+              "id": "btn_tf_15m",
+              "label": "15m",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#2563eb",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "15", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "9": {
+              "id": "btn_tf_1h",
+              "label": "1H",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#312e81",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "60", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "10": {
+              "id": "btn_tf_4h",
+              "label": "4H",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#3730a3",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "240", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "11": {
+              "id": "btn_tf_1d",
+              "label": "1D",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#4c1d95",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "1D", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "12": {
+              "id": "btn_draw_hline",
+              "label": "Horiz Line",
+              "icon": { "type": "svg", "value": "minus" },
+              "color": "#27272a",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["alt", "h"], "hold_ms": 45 }
+            },
+            "13": {
+              "id": "btn_draw_trend",
+              "label": "Trend Line",
+              "icon": { "type": "svg", "value": "zap" },
+              "color": "#27272a",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["alt", "t"], "hold_ms": 45 }
+            },
+            "14": {
+              "id": "btn_draw_hray",
+              "label": "Horiz Ray",
+              "icon": { "type": "svg", "value": "arrow-right" },
+              "color": "#27272a",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["alt", "j"], "hold_ms": 45 }
+            },
+            "15": {
+              "id": "btn_draw_fib",
+              "label": "Fib Retrace",
+              "icon": { "type": "svg", "value": "layers" },
+              "color": "#27272a",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["alt", "f"], "hold_ms": 45 }
+            },
+            "16": {
+              "id": "btn_draw_undo",
+              "label": "Undo",
+              "icon": { "type": "svg", "value": "arrow-left" },
+              "color": "#18181b",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["ctrl", "z"], "hold_ms": 45 }
+            },
+            "17": {
+              "id": "btn_draw_redo",
+              "label": "Redo",
+              "icon": { "type": "svg", "value": "arrow-right" },
+              "color": "#18181b",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["ctrl", "y"], "hold_ms": 45 }
+            },
+            "18": {
+              "id": "btn_tv_invert",
+              "label": "Invert Scale",
+              "icon": { "type": "svg", "value": "refresh-cw" },
+              "color": "#1f2937",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["alt", "i"], "hold_ms": 45 }
+            },
+            "19": {
+              "id": "btn_tv_replay",
+              "label": "Replay Step",
+              "icon": { "type": "svg", "value": "skip-forward" },
+              "color": "#6d28d9",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "hotkey", "keys": ["shift", "right"], "hold_ms": 45 }
+            },
+            "20": {
+              "id": "btn_tv_clock",
+              "label": "Market Time",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#172554",
+              "text_color": "#ffffff",
+              "type": "widget",
+              "widget_kind": "clock"
+            },
+            "21": {
+              "id": "btn_tv_candle15",
+              "label": "15m Candle",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#9a3412",
+              "text_color": "#ffffff",
+              "type": "timer",
+              "duration_sec": 900
+            },
+            "22": {
+              "id": "btn_tv_mic",
+              "label": "Mic Live",
+              "active_label": "Mic Muted",
+              "icon": { "type": "svg", "value": "mic" },
+              "active_icon": { "type": "svg", "value": "mic-off" },
+              "color": "#14532d",
+              "active_color": "#991b1b",
+              "text_color": "#ffffff",
+              "type": "toggle",
+              "state_binding": "mic_mute",
+              "action": { "type": "mic", "mode": "toggle_mute" }
+            },
+            "23": {
+              "id": "btn_tv_lock",
+              "label": "Lock PC",
+              "icon": { "type": "svg", "value": "lock" },
+              "color": "#7f1d1d",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "system", "mode": "lock_pc" }
+            }
+          }
+        },
+        {
+          "id": "page_tv_futures",
+          "name": "Futures & Monitors",
+          "buttons": {
+            "0": {
+              "id": "btn_sym_nq",
+              "label": "NQ1! Nasdaq",
+              "icon": { "type": "svg", "value": "rocket" },
+              "color": "#0369a1",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "NQ1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "1": {
+              "id": "btn_sym_es",
+              "label": "ES1! S&P",
+              "icon": { "type": "svg", "value": "star" },
+              "color": "#1d4ed8",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "ES1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "2": {
+              "id": "btn_sym_ym",
+              "label": "YM1! Dow",
+              "icon": { "type": "svg", "value": "layers" },
+              "color": "#312e81",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "YM1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "3": {
+              "id": "btn_sym_rty",
+              "label": "RTY1! Russ",
+              "icon": { "type": "svg", "value": "layers" },
+              "color": "#4c1d95",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "RTY1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "4": {
+              "id": "btn_sym_gc",
+              "label": "GC1! Gold",
+              "icon": { "type": "svg", "value": "sparkles" },
+              "color": "#854d0e",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "GC1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "5": {
+              "id": "btn_sym_cl",
+              "label": "CL1! Crude",
+              "icon": { "type": "svg", "value": "flame" },
+              "color": "#7c2d12",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "CL1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "6": {
+              "id": "btn_sym_mnq",
+              "label": "MNQ1! Micro",
+              "icon": { "type": "svg", "value": "zap" },
+              "color": "#0f766e",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "MNQ1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "7": {
+              "id": "btn_sym_mes",
+              "label": "MES1! Micro",
+              "icon": { "type": "svg", "value": "zap" },
+              "color": "#065f46",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "MES1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "8": {
+              "id": "btn_sym_dxy",
+              "label": "DXY Dollar",
+              "icon": { "type": "svg", "value": "globe" },
+              "color": "#14532d",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "DXY", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "9": {
+              "id": "btn_sym_vix",
+              "label": "VIX Vol",
+              "icon": { "type": "svg", "value": "flame" },
+              "color": "#991b1b",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "VIX", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "10": {
+              "id": "btn_sym_zn",
+              "label": "ZN1! 10Y",
+              "icon": { "type": "svg", "value": "bookmark" },
+              "color": "#1e293b",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "ZN1!", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "11": {
+              "id": "btn_sym_btc",
+              "label": "BTCUSD",
+              "icon": { "type": "svg", "value": "sun" },
+              "color": "#9a3412",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "text", "text": "BTCUSD", "mode": "type", "press_enter": true, "restore_clipboard": true }
+            },
+            "12": {
+              "id": "btn_win_left",
+              "label": "Snap Left",
+              "icon": { "type": "svg", "value": "arrow-left" },
+              "color": "#1e3a5f",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "window", "mode": "snap_left" }
+            },
+            "13": {
+              "id": "btn_win_right",
+              "label": "Snap Right",
+              "icon": { "type": "svg", "value": "arrow-right" },
+              "color": "#1e3a5f",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "window", "mode": "snap_right" }
+            },
+            "14": {
+              "id": "btn_win_next",
+              "label": "Next Monitor",
+              "icon": { "type": "svg", "value": "monitor" },
+              "color": "#312e81",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "window", "mode": "next_monitor" }
+            },
+            "15": {
+              "id": "btn_win_top",
+              "label": "Pin On Top",
+              "icon": { "type": "svg", "value": "star" },
+              "color": "#4c1d95",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "window", "mode": "toggle_topmost" }
+            },
+            "16": {
+              "id": "btn_win_max",
+              "label": "Maximize",
+              "icon": { "type": "svg", "value": "layers" },
+              "color": "#27272a",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "window", "mode": "maximize" }
+            },
+            "17": {
+              "id": "btn_tv_candle5",
+              "label": "5m Candle",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#b45309",
+              "text_color": "#ffffff",
+              "type": "timer",
+              "duration_sec": 300
+            },
+            "18": {
+              "id": "btn_tv_net",
+              "label": "Network",
+              "icon": { "type": "svg", "value": "wifi" },
+              "color": "#0f766e",
+              "text_color": "#ffffff",
+              "type": "widget",
+              "widget_kind": "net"
+            },
+            "19": {
+              "id": "btn_tv_cpu",
+              "label": "CPU",
+              "icon": { "type": "svg", "value": "cpu" },
+              "color": "#172554",
+              "text_color": "#ffffff",
+              "type": "widget",
+              "widget_kind": "cpu"
+            },
+            "20": {
+              "id": "btn_tv_ram",
+              "label": "RAM",
+              "icon": { "type": "svg", "value": "cpu" },
+              "color": "#1e1b4b",
+              "text_color": "#ffffff",
+              "type": "widget",
+              "widget_kind": "ram"
+            },
+            "21": {
+              "id": "btn_tv_mute",
+              "label": "Audio On",
+              "active_label": "Muted",
+              "icon": { "type": "svg", "value": "volume-2" },
+              "active_icon": { "type": "svg", "value": "volume-x" },
+              "color": "#1e3a5f",
+              "active_color": "#7f1d1d",
+              "text_color": "#ffffff",
+              "type": "toggle",
+              "state_binding": "master_mute",
+              "action": { "type": "volume", "mode": "toggle_mute" }
+            },
+            "22": {
+              "id": "btn_tv_sess",
+              "label": "30m Session",
+              "icon": { "type": "svg", "value": "clock" },
+              "color": "#9a3412",
+              "text_color": "#ffffff",
+              "type": "timer",
+              "duration_sec": 1800
+            },
+            "23": {
+              "id": "btn_tv_dark",
+              "label": "Dark / Light",
+              "icon": { "type": "svg", "value": "moon" },
+              "color": "#27272a",
+              "text_color": "#ffffff",
+              "type": "action",
+              "action": { "type": "display", "mode": "toggle_dark_mode" }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -5,13 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="GlassDeck" />
+  <meta name="apple-mobile-web-app-title" content="Tactil" />
   <meta name="theme-color" content="#09090b" />
-  <title>GlassDeck</title>
+  <title>Tactil</title>
   <link rel="manifest" href="/manifest.json" />
-  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
-  <link rel="stylesheet" href="/static/css/common.css?v=12" />
-  <link rel="stylesheet" href="/static/css/deck.css?v=12" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v=1" />
+  <link rel="shortcut icon" href="/static/icons/favicon.ico?v=1" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png?v=1" />
+  <link rel="stylesheet" href="/static/css/common.css?v=19" />
+  <link rel="stylesheet" href="/static/css/deck.css?v=19" />
 </head>
 <body>
   <div class="deck-shell" id="deckShell">
@@ -21,7 +23,9 @@
           <span class="conn-dot"></span>
           <span id="connText">Connecting</span>
         </div>
+        <select class="profile-select hidden" id="hostSelect" aria-label="Active Host" title="Switch active Tactil PC"></select>
         <select class="profile-select" id="profileSelect" aria-label="Profile"></select>
+        <button class="icon-btn lock-btn" id="profileLockBtn" title="Lock current profile (pause auto-switch)" aria-label="Lock profile">🔓</button>
         <span class="breadcrumb hidden" id="folderBreadcrumb"></span>
       </div>
       <div class="status-right">
@@ -38,6 +42,8 @@
       </div>
     </main>
 
+    <section class="global-dock hidden" id="globalDockBar" aria-label="Global Dock Bar"></section>
+
     <footer class="page-footer" id="pageFooter">
       <button class="page-nav-btn" id="prevPageBtn">‹ Prev</button>
       <div class="page-dots" id="pageDots"></div>
@@ -48,7 +54,7 @@
   <!-- LAN Pairing PIN Overlay -->
   <div class="pair-overlay hidden" id="pairOverlay">
     <div class="pair-card">
-      <h1>Pair GlassDeck</h1>
+      <h1>Pair Tactil</h1>
       <p>Enter the 6-digit PIN shown in your Windows terminal or Deck Editor.</p>
       <div class="pin-display" id="pinDisplay">
         <div class="pin-digit"></div>
@@ -78,6 +84,6 @@
 
   <div class="toast-container" id="toastContainer"></div>
 
-  <script type="module" src="/static/js/deck.js?v=12"></script>
+  <script type="module" src="/static/js/deck.js?v=19"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 """
-Secure GitHub update checker and updater for GlassDeck.
-Checks the official neekzki/GlassDeck repository over TLS 1.2+ and pulls updates
+Secure GitHub update checker and updater for Tactil.
+Checks the official OGRPH/Tactil repository over TLS 1.2+ and pulls updates
 via `git pull --ff-only` (if cloned with Git) or safe ZIP archive extraction
 (preserving `data/`, `.venv/`, and user configurations).
 """
@@ -21,11 +21,11 @@ import httpx
 
 from backend.config_store import BASE_DIR, IS_FROZEN
 
-logger = logging.getLogger("glassdeck.updater")
+logger = logging.getLogger("tactil.updater")
 
-APP_VERSION = "1.1.1"
-GITHUB_OWNER = "neekzki"
-GITHUB_REPO = "GlassDeck"
+APP_VERSION = "1.0.0"
+GITHUB_OWNER = "OGRPH"
+GITHUB_REPO = "Tactil"
 GITHUB_BRANCH = "main"
 GITHUB_REPO_URL = f"https://github.com/{GITHUB_OWNER}/{GITHUB_REPO}"
 GITHUB_API_RELEASE = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/releases/latest"
@@ -98,7 +98,7 @@ async def check_for_updates() -> Dict[str, Any]:
     local_commit = get_local_commit()
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": f"GlassDeck/{APP_VERSION}",
+        "User-Agent": f"Tactil/{APP_VERSION}",
     }
 
     latest_version = APP_VERSION
@@ -125,7 +125,7 @@ async def check_for_updates() -> Dict[str, Any]:
                 release_url = str(rel.get("html_url") or release_url)
                 release_notes = str(rel.get("body") or "")[:1500]
                 for asset in rel.get("assets") or []:
-                    if str(asset.get("name") or "").lower() == "glassdeck.exe":
+                    if str(asset.get("name") or "").lower() == "tactil.exe":
                         exe_asset_url = str(asset.get("browser_download_url") or "")
                         break
         except Exception as exc:
@@ -224,7 +224,7 @@ async def _apply_via_zip() -> Dict[str, Any]:
         timeout=30.0,
         verify=_tls_context(),
         follow_redirects=True,
-        headers={"User-Agent": f"GlassDeck/{APP_VERSION}"},
+        headers={"User-Agent": f"Tactil/{APP_VERSION}"},
     ) as client:
         chunks = []
         total = 0
@@ -248,7 +248,7 @@ async def _apply_via_zip() -> Dict[str, Any]:
             parts = Path(info.filename).parts
             if len(parts) < 2:
                 continue
-            rel_parts = parts[1:]  # strip GitHub's top-level GlassDeck-main/ prefix
+            rel_parts = parts[1:]  # strip GitHub's top-level Tactil-main/ prefix
             if rel_parts[0] not in ALLOWED_ZIP_TOP_LEVEL:
                 continue
             dest = (BASE_DIR / Path(*rel_parts)).resolve()
@@ -281,7 +281,7 @@ async def apply_update() -> Dict[str, Any]:
     if IS_FROZEN:
         return {
             "ok": False,
-            "error": "Standalone installer build detected. Click 'View Releases on GitHub' to download and run the latest GlassDeck setup .exe.",
+            "error": "Standalone installer build detected. Click 'View Releases on GitHub' to download and run the latest Tactil setup .exe.",
         }
     if _can_git_pull():
         return _apply_via_git_pull()

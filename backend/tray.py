@@ -1,5 +1,5 @@
 """
-Optional Windows System Tray icon for iPadDeck using pystray + Pillow.
+Optional Windows System Tray icon for Tactil using pystray + Pillow.
 """
 
 from __future__ import annotations
@@ -10,9 +10,17 @@ from typing import Callable
 from PIL import Image, ImageDraw
 import pystray
 
+from backend.config_store import RESOURCE_DIR
+
 
 def create_deck_icon_image(size: int = 64) -> Image.Image:
-    """Render a sleek 3x2 grid Stream Deck icon."""
+    """Load the official Tactil app icon (falling back to a vector grid if missing)."""
+    for candidate in (RESOURCE_DIR / "frontend" / "icons" / "icon-192.png", RESOURCE_DIR / "desktop" / "icons" / "icon.png"):
+        if candidate.is_file():
+            try:
+                return Image.open(candidate).convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+            except Exception:
+                pass
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     pad = max(2, size // 16)
@@ -71,7 +79,7 @@ def run_tray_icon(port: int, on_quit: Callable[[], None]) -> None:
         pystray.MenuItem("Open Deck Editor", open_editor, default=True),
         pystray.MenuItem("Open Deck View", open_deck),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Quit GlassDeck", quit_app),
+        pystray.MenuItem("Quit Tactil", quit_app),
     )
-    icon = pystray.Icon("GlassDeck", create_deck_icon_image(64), f"GlassDeck (:{port})", menu)
+    icon = pystray.Icon("Tactil", create_deck_icon_image(64), f"Tactil (:{port})", menu)
     icon.run()

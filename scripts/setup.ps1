@@ -3,7 +3,7 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
-Write-Host "Setting up GlassDeck in $Root..." -ForegroundColor Cyan
+Write-Host "Setting up Tactil in $Root..." -ForegroundColor Cyan
 
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
     Write-Error "Python 3.10+ is required on PATH. Install Python from https://www.python.org/downloads/"

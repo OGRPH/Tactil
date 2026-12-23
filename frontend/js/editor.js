@@ -1,5 +1,5 @@
 import { SVG_ICONS, EMOJI_PRESETS, COLOR_PRESETS, renderIconHTML, isSafeImageUrl, escapeHtml } from './icons.js?v=8';
-import { PRESET_PROFILES } from './presets.js?v=9';
+import { PRESET_PROFILES } from './presets.js?v=13';
 
 // Ensure the Desktop Editor is never intercepted by a stale PWA Service Worker
 if ('serviceWorker' in navigator && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) {
@@ -9,6 +9,26 @@ if ('serviceWorker' in navigator && ['localhost', '127.0.0.1', '::1'].includes(w
   if ('caches' in window) {
     caches.keys().then((keys) => keys.forEach((k) => caches.delete(k))).catch(() => {});
   }
+}
+
+const VALID_THEMES = ['liquid-glass', 'obsidian', 'frosted-light'];
+
+function applyUiTheme(themeName) {
+  const t = VALID_THEMES.includes(themeName) ? themeName : 'liquid-glass';
+  document.documentElement.dataset.theme = t;
+  try { localStorage.setItem('glassdeck_ui_theme', t); } catch {}
+  const switcher = document.getElementById('themeSwitcher');
+  if (switcher) {
+    switcher.querySelectorAll('[data-ui-theme]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.uiTheme === t);
+    });
+  }
+}
+
+try {
+  applyUiTheme(localStorage.getItem('glassdeck_ui_theme') || 'liquid-glass');
+} catch {
+  applyUiTheme('liquid-glass');
 }
 
 const state = {
@@ -38,6 +58,7 @@ const state = {
 
 const els = {
   clientCountPill: document.getElementById('clientCountPill'),
+  themeSwitcher: document.getElementById('themeSwitcher'),
   autoSwitchToggle: document.getElementById('autoSwitchToggle'),
   pairModalBtn: document.getElementById('pairModalBtn'),
   obsModalBtn: document.getElementById('obsModalBtn'),
@@ -201,6 +222,9 @@ async function loadInitialData() {
 
     // Render grid immediately so tiles never stay blank even if secondary endpoints are slow
     els.autoSwitchToggle.checked = state.config.settings?.auto_switch_enabled !== false;
+    if (state.config.settings?.ui_theme) {
+      applyUiTheme(state.config.settings.ui_theme);
+    }
     renderAll();
 
     const safeJson = async (url) => {
@@ -349,7 +373,12 @@ function renderPreview() {
 
   // Frame orientation & deck appearance
   const settings = state.config.settings || {};
-  els.ipadFrame.style.setProperty('--deck-bg', settings.bg_color || '#0b0b0e');
+  const customBg = settings.bg_color && settings.bg_color !== '#09090b' ? settings.bg_color : '';
+  if (customBg) {
+    els.ipadFrame.style.setProperty('--deck-bg', customBg);
+  } else {
+    els.ipadFrame.style.removeProperty('--deck-bg');
+  }
   els.ipadFrame.style.setProperty('--btn-gap', `${settings.button_gap_px ?? 12}px`);
   els.ipadFrame.style.setProperty('--btn-radius', `${settings.button_radius_px ?? 18}px`);
 
@@ -2054,6 +2083,20 @@ els.autoSwitchToggle.addEventListener('change', (e) => {
   state.config.settings.auto_switch_enabled = e.target.checked;
   saveConfig(true);
 });
+
+if (els.themeSwitcher) {
+  els.themeSwitcher.addEventListener('click', (e) => {
+    const pill = e.target.closest('[data-ui-theme]');
+    if (!pill) return;
+    const theme = pill.dataset.uiTheme;
+    applyUiTheme(theme);
+    if (state.config) {
+      state.config.settings = state.config.settings || {};
+      state.config.settings.ui_theme = theme;
+      saveConfig(true);
+    }
+  });
+}
 
 els.saveBtn.addEventListener('click', () => saveConfig(false));
 

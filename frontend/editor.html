@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>GlassDeck — Desktop Editor</title>
-  <link rel="stylesheet" href="/static/css/common.css?v=10" />
-  <link rel="stylesheet" href="/static/css/editor.css?v=10" />
+  <link rel="stylesheet" href="/static/css/common.css?v=12" />
+  <link rel="stylesheet" href="/static/css/editor.css?v=12" />
 </head>
 <body>
   <header class="topbar">
@@ -13,6 +13,11 @@
       <span class="brand-badge">⌘</span>
       <span>GlassDeck Editor</span>
       <span class="client-pill" id="clientCountPill">0 devices connected</span>
+      <div class="theme-switcher" id="themeSwitcher" role="group" aria-label="UI Theme">
+        <button type="button" class="theme-pill active" data-ui-theme="liquid-glass">Glass</button>
+        <button type="button" class="theme-pill" data-ui-theme="obsidian">Obsidian</button>
+        <button type="button" class="theme-pill" data-ui-theme="frosted-light">Light</button>
+      </div>
     </div>
     <div class="topbar-actions">
       <label class="checkbox-row" style="margin-right: 8px;">
@@ -259,6 +264,6 @@
   <div class="context-menu hidden" id="contextMenu" role="menu"></div>
   <div class="toast-container" id="toastContainer"></div>
 
-  <script type="module" src="/static/js/editor.js?v=10"></script>
+  <script type="module" src="/static/js/editor.js?v=13"></script>
 </body>
 </html>

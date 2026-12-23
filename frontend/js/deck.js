@@ -363,8 +363,16 @@ function formatTimer(sec) {
 
 function renderAll() {
   const settings = state.config?.settings || {};
+  const uiTheme = ['liquid-glass', 'obsidian', 'frosted-light'].includes(settings.ui_theme)
+    ? settings.ui_theme
+    : 'liquid-glass';
+  document.documentElement.dataset.theme = uiTheme;
   els.statusBar.classList.toggle('hidden', settings.show_status_bar === false);
-  document.documentElement.style.setProperty('--bg', settings.bg_color || '#09090b');
+  if (settings.bg_color && settings.bg_color !== '#09090b') {
+    document.documentElement.style.setProperty('--canvas-bg', settings.bg_color);
+  } else {
+    document.documentElement.style.removeProperty('--canvas-bg');
+  }
   document.documentElement.style.setProperty('--btn-gap', `${settings.button_gap_px ?? 12}px`);
   document.documentElement.style.setProperty('--btn-radius', `${settings.button_radius_px ?? 18}px`);
 

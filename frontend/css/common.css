@@ -1,22 +1,93 @@
-:root {
-  --bg: #09090b;
-  --surface: #121216;
-  --surface-2: #1a1a22;
-  --surface-3: #24242f;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.18);
-  --text: #f4f4f5;
-  --text-muted: #a1a1aa;
+:root,
+:root[data-theme="liquid-glass"] {
+  --bg: #070914;
+  --canvas-bg:
+    radial-gradient(ellipse 65% 55% at 15% 10%, rgba(99, 102, 241, 0.34), transparent 60%),
+    radial-gradient(ellipse 55% 50% at 88% 18%, rgba(56, 189, 248, 0.24), transparent 60%),
+    radial-gradient(ellipse 60% 55% at 50% 95%, rgba(168, 85, 247, 0.22), transparent 65%),
+    #070914;
+  --surface: rgba(18, 22, 38, 0.56);
+  --surface-solid: #121626;
+  --surface-2: rgba(255, 255, 255, 0.065);
+  --surface-3: rgba(255, 255, 255, 0.13);
+  --card-bg: rgba(255, 255, 255, 0.045);
+  --border: rgba(255, 255, 255, 0.13);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --specular: rgba(255, 255, 255, 0.2);
+  --text: #f8fafc;
+  --text-muted: #a5b4cf;
   --accent: #6366f1;
   --accent-hover: #818cf8;
+  --accent-glow: rgba(99, 102, 241, 0.38);
+  --cta-bg: linear-gradient(135deg, #ffffff 0%, #e0e7ff 100%);
+  --cta-fg: #0b0f1e;
+  --bezel-bg: rgba(8, 10, 20, 0.72);
+  --bezel-border: rgba(255, 255, 255, 0.18);
+  --shadow-panel: 0 20px 50px rgba(0, 0, 0, 0.45);
+  --input-bg: rgba(255, 255, 255, 0.06);
+  --option-bg: #14182b;
   --danger: #ef4444;
   --success: #22c55e;
   --warning: #f59e0b;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 18px;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --font: "SF Pro Display", "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --mono: "JetBrains Mono", "Cascadia Code", "SF Mono", Consolas, monospace;
+}
+
+:root[data-theme="obsidian"] {
+  --bg: #050507;
+  --canvas-bg:
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(99, 102, 241, 0.09), transparent 65%),
+    radial-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    #050507;
+  --surface: rgba(13, 13, 18, 0.88);
+  --surface-solid: #0d0d12;
+  --surface-2: rgba(255, 255, 255, 0.045);
+  --surface-3: rgba(255, 255, 255, 0.095);
+  --card-bg: rgba(255, 255, 255, 0.025);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --specular: rgba(255, 255, 255, 0.08);
+  --text: #fafafa;
+  --text-muted: #94a3b8;
+  --cta-bg: #fafafa;
+  --cta-fg: #09090b;
+  --bezel-bg: #08080b;
+  --bezel-border: #23232d;
+  --shadow-panel: 0 24px 60px rgba(0, 0, 0, 0.65);
+  --input-bg: rgba(255, 255, 255, 0.04);
+  --option-bg: #121218;
+}
+
+:root[data-theme="frosted-light"] {
+  --bg: #e9eef7;
+  --canvas-bg:
+    radial-gradient(ellipse 65% 55% at 12% 10%, rgba(129, 140, 248, 0.24), transparent 58%),
+    radial-gradient(ellipse 55% 50% at 88% 15%, rgba(56, 189, 248, 0.22), transparent 58%),
+    radial-gradient(ellipse 60% 55% at 50% 95%, rgba(192, 132, 252, 0.18), transparent 62%),
+    #edf1f8;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-solid: #ffffff;
+  --surface-2: rgba(15, 23, 42, 0.05);
+  --surface-3: rgba(15, 23, 42, 0.1);
+  --card-bg: rgba(255, 255, 255, 0.62);
+  --border: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.2);
+  --specular: rgba(255, 255, 255, 0.9);
+  --text: #0f172a;
+  --text-muted: #475569;
+  --accent: #4f46e5;
+  --accent-hover: #6366f1;
+  --cta-bg: #0f172a;
+  --cta-fg: #ffffff;
+  --bezel-bg: rgba(255, 255, 255, 0.65);
+  --bezel-border: rgba(255, 255, 255, 0.95);
+  --shadow-panel: 0 14px 36px rgba(15, 23, 42, 0.09);
+  --input-bg: rgba(255, 255, 255, 0.8);
+  --option-bg: #ffffff;
 }
 
 *, *::before, *::after {
@@ -29,7 +100,28 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Modern Minimal Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
 }
 
 button {
@@ -38,27 +130,73 @@ button {
   cursor: pointer;
 }
 
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent-hover);
+  outline-offset: 2px;
+}
+
 input, select, textarea {
   font-family: inherit;
   color: var(--text);
-  background: var(--surface-2);
+  background: var(--input-bg, rgba(255, 255, 255, 0.05));
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  padding: 8px 10px;
+  padding: 8px 11px;
   font-size: 13px;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+input:hover, select:hover, textarea:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: var(--accent);
+  border-color: rgba(129, 140, 248, 0.7);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+}
+
+select option {
+  background: var(--option-bg, #14141b);
+  color: var(--text);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #fafafa;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(99, 102, 241, 0.45);
+  transition: transform 0.15s var(--ease-spring);
+}
+
+input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
 }
 
 .hidden {
   display: none !important;
 }
 
-/* Shared Stream Deck Button Visuals */
+/* Shared Tactile Liquid-Glass Stream Deck Keycaps */
 .deck-key {
   position: relative;
   display: flex;
@@ -67,18 +205,22 @@ input:focus, select:focus, textarea:focus {
   justify-content: center;
   gap: var(--key-gap, 8px);
   border-radius: var(--btn-radius, 18px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   background: var(--key-bg, #18181b);
   color: var(--key-fg, #ffffff);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    inset 0 -3px 8px rgba(0, 0, 0, 0.35),
-    0 6px 16px rgba(0, 0, 0, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.38),
+    0 8px 20px rgba(0, 0, 0, 0.48);
   overflow: hidden;
   padding: var(--key-pad, 10px 8px);
   min-width: 0;
   min-height: 0;
-  transition: transform 0.08s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.12s ease, filter 0.12s ease;
+  transition:
+    transform 0.14s var(--ease-spring),
+    box-shadow 0.18s ease,
+    filter 0.16s ease,
+    border-color 0.16s ease;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -88,14 +230,16 @@ input:focus, select:focus, textarea:focus {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.13) 0%, transparent 48%, rgba(0, 0, 0, 0.2) 100%);
+  background:
+    radial-gradient(120% 80% at 20% 0%, rgba(255, 255, 255, 0.18) 0%, transparent 55%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, transparent 45%, rgba(0, 0, 0, 0.24) 100%);
   pointer-events: none;
 }
 
 .deck-key.empty {
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px dashed rgba(255, 255, 255, 0.09);
-  box-shadow: none;
+  background: var(--surface-2);
+  border: 1.5px dashed var(--border);
+  box-shadow: inset 0 1px 0 var(--specular);
 }
 
 .deck-key.empty::after {
@@ -119,20 +263,20 @@ input:focus, select:focus, textarea:focus {
 .deck-key .btn-icon-svg {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.38));
 }
 
 .deck-key .btn-icon-emoji {
   font-size: var(--key-emoji-size, clamp(22px, 4.2vw, 44px));
   line-height: 1;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.38));
 }
 
 .deck-key .btn-icon-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .deck-key.icon-cover {
@@ -161,15 +305,15 @@ input:focus, select:focus, textarea:focus {
 
 .deck-key.icon-cover .btn-label {
   width: 100%;
-  padding: 14px 6px 6px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.35) 65%, transparent 100%);
+  padding: 16px 6px 6px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.36) 65%, transparent 100%);
   z-index: 2;
 }
 
 .deck-key .btn-label {
   font-size: var(--key-label-size, clamp(11px, 1.35vw, 15px));
   font-weight: 600;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.005em;
   text-align: center;
   line-height: 1.15;
   max-width: 100%;
@@ -178,18 +322,19 @@ input:focus, select:focus, textarea:focus {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
   z-index: 1;
 }
 
 .deck-key .folder-badge {
   position: absolute;
-  top: 8px;
-  right: 8px;
+  top: 9px;
+  right: 9px;
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.35);
   z-index: 2;
 }
 
@@ -200,37 +345,38 @@ input:focus, select:focus, textarea:focus {
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.25);
   z-index: 2;
-  transition: background 0.15s ease, box-shadow 0.15s ease;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
 }
 
 .deck-key.is-active .toggle-dot {
   background: #ffffff;
-  box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 12px 3px rgba(255, 255, 255, 0.85);
 }
 
 .deck-key.is-active {
-  border-color: rgba(255, 255, 255, 0.45);
+  border-color: rgba(255, 255, 255, 0.48);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 0 0 2px rgba(255, 255, 255, 0.22),
-    0 8px 20px rgba(0, 0, 0, 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 0 0 2px rgba(255, 255, 255, 0.2),
+    0 10px 26px rgba(0, 0, 0, 0.6);
 }
 
 /* Live Telemetry, Timer & Now Playing Tiles */
 .deck-key .metric-value {
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--key-metric-size, clamp(16px, 3vw, 30px));
   font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   z-index: 1;
 }
 
 .deck-key .metric-sub {
   font-size: var(--key-sub-size, clamp(9px, 1.1vw, 13px));
-  color: rgba(255, 255, 255, 0.78);
+  color: rgba(255, 255, 255, 0.8);
   text-align: center;
   line-height: 1.15;
   max-width: 100%;
@@ -242,9 +388,9 @@ input:focus, select:focus, textarea:focus {
 
 .deck-key .metric-bar-track {
   width: 82%;
-  height: 6px;
+  height: 5px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.4);
   overflow: hidden;
   z-index: 1;
 }
@@ -253,7 +399,7 @@ input:focus, select:focus, textarea:focus {
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #38bdf8, #818cf8);
-  transition: width 0.35s ease;
+  transition: width 0.35s var(--ease-spring);
 }
 
 .deck-key .metric-bar-fill.hot {
@@ -276,7 +422,7 @@ input:focus, select:focus, textarea:focus {
 
 .deck-key .np-artist {
   font-size: clamp(10px, 1.1vw, 12px);
-  color: rgba(255, 255, 255, 0.75);
+  color: rgba(255, 255, 255, 0.76);
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -289,18 +435,20 @@ input:focus, select:focus, textarea:focus {
   top: 7px;
   left: 8px;
   font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.42);
-  color: rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.92);
   z-index: 2;
 }
 
 .deck-key.timer-running {
-  border-color: rgba(56, 189, 248, 0.65);
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3), 0 8px 20px rgba(0, 0, 0, 0.55);
+  border-color: rgba(56, 189, 248, 0.7);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.28), 0 10px 24px rgba(0, 0, 0, 0.55);
 }
 
 .deck-key.timer-finished {
@@ -313,9 +461,10 @@ input:focus, select:focus, textarea:focus {
   to { box-shadow: 0 0 0 4px rgba(254, 202, 202, 0.95), 0 0 24px rgba(239, 68, 68, 0.7); }
 }
 
+/* Floating Glass Toast */
 .toast-container {
   position: fixed;
-  bottom: 20px;
+  bottom: 22px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 9999;
@@ -326,25 +475,35 @@ input:focus, select:focus, textarea:focus {
 }
 
 .toast {
-  background: rgba(24, 24, 32, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--border-strong);
+  background: rgba(18, 18, 26, 0.88);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: var(--text);
-  padding: 10px 16px;
+  padding: 9px 18px;
   border-radius: 999px;
   font-size: 13px;
   font-weight: 500;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-  animation: toastIn 0.18s ease-out;
+  letter-spacing: -0.01em;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  animation: toastIn 0.22s var(--ease-spring);
 }
 
 .toast.error {
-  border-color: rgba(239, 68, 68, 0.65);
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(45, 14, 18, 0.92);
   color: #fecaca;
 }
 
 @keyframes toastIn {
-  from { opacity: 0; transform: translateY(8px) scale(0.97); }
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

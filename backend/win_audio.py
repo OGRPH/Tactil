@@ -34,7 +34,13 @@ _AUDIO_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="glassdec
 
 
 def _run_com(fn: Callable[..., _T], *args: Any, **kwargs: Any) -> _T:
-    return _AUDIO_EXECUTOR.submit(fn, *args, **kwargs).result()
+    def _wrapped() -> _T:
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            import gc
+            gc.collect(0)
+    return _AUDIO_EXECUTOR.submit(_wrapped).result()
 
 # Windows Core Audio COM constants
 E_RENDER = 0

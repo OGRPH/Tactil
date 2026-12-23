@@ -1,4 +1,4 @@
-const CACHE_NAME = 'glassdeck-shell-v7';
+const CACHE_NAME = 'glassdeck-shell-v9';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',

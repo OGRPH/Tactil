@@ -7,16 +7,16 @@
   <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png?v=1" />
   <link rel="shortcut icon" href="/static/icons/favicon.ico?v=1" />
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png?v=1" />
-  <link rel="stylesheet" href="/static/css/common.css?v=19" />
-  <link rel="stylesheet" href="/static/css/editor.css?v=19" />
+  <link rel="stylesheet" href="/static/css/common.css?v=21" />
+  <link rel="stylesheet" href="/static/css/editor.css?v=21" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="brand-badge" style="padding:0;overflow:hidden;background:transparent;border:none;box-shadow:none;"><img src="/static/icons/icon-192.png?v=1" alt="Tactil" style="width:28px;height:28px;border-radius:7px;display:block;" /></span>
-      <span>Tactil Editor</span>
+      <span class="brand-title">Tactil</span>
       <button type="button" class="version-pill" id="appVersionPill" title="Click to check for updates">v1.0.0</button>
-      <span class="client-pill" id="clientCountPill">0 devices connected</span>
+      <span class="client-pill" id="clientCountPill">0 connected</span>
       <div class="theme-switcher" id="themeSwitcher" role="group" aria-label="UI Theme">
         <button type="button" class="theme-pill active" data-ui-theme="liquid-glass">Glass</button>
         <button type="button" class="theme-pill" data-ui-theme="obsidian">Obsidian</button>
@@ -24,21 +24,30 @@
       </div>
     </div>
     <div class="topbar-actions">
-      <label class="checkbox-row" style="margin-right: 8px;">
-        <input type="checkbox" id="autoSwitchToggle" />
-        <span>Auto-Switch Profiles</span>
-      </label>
-      <button class="btn" id="cmdPaletteBtn" title="Search profiles, tiles & actions (Ctrl+K)">⌘K Search</button>
-      <button class="btn" id="studioModalBtn" title="Reusable Key Templates & Global Dock Bar">Templates &amp; Dock</button>
-      <button class="btn" id="pluginsModalBtn" title="Sandboxed Plugins & Multi-Host Switcher">Plugins &amp; Hosts</button>
-      <button class="btn" id="historyModalBtn" title="Snapshots, Visual Diff, Rollback & Diagnostics">History</button>
-      <button class="btn" id="vaultModalBtn" title="Encrypted Windows DPAPI Secrets Vault">Secrets</button>
-      <button class="btn" id="obsModalBtn">OBS Settings</button>
-      <button class="btn" id="updateModalBtn">Updates</button>
-      <button class="btn" id="pairModalBtn">Pair Device (QR)</button>
-      <button class="btn" id="importBtn">Import JSON</button>
+      <button class="btn" id="cmdPaletteBtn" title="Search profiles, tiles & actions (Ctrl+K)">⌘K</button>
+      <div class="topbar-menu-wrap">
+        <button type="button" class="btn" id="toolsMenuBtn" aria-haspopup="menu" aria-expanded="false">Tools ▾</button>
+        <div class="topbar-menu-popover hidden" id="toolsMenuPopover" role="menu">
+          <div class="topbar-menu-header">Studio &amp; Power Tools</div>
+          <button type="button" class="topbar-menu-item" id="studioModalBtn"><span>Templates &amp; Global Dock</span></button>
+          <button type="button" class="topbar-menu-item" id="pluginsModalBtn"><span>Plugins &amp; Multi-Host</span></button>
+          <button type="button" class="topbar-menu-item" id="historyModalBtn"><span>Snapshot History &amp; Diff</span></button>
+          <button type="button" class="topbar-menu-item" id="vaultModalBtn"><span>Secrets Vault (DPAPI)</span></button>
+          <div class="topbar-menu-sep"></div>
+          <div class="topbar-menu-header">Integrations &amp; Files</div>
+          <button type="button" class="topbar-menu-item" id="obsModalBtn"><span>OBS Studio Settings</span></button>
+          <label class="topbar-menu-item topbar-menu-toggle">
+            <span>Auto-Switch Profiles</span>
+            <input type="checkbox" id="autoSwitchToggle" />
+          </label>
+          <button type="button" class="topbar-menu-item" id="importBtn"><span>Import JSON…</span></button>
+          <button type="button" class="topbar-menu-item" id="exportBtn"><span>Export JSON</span></button>
+          <div class="topbar-menu-sep"></div>
+          <button type="button" class="topbar-menu-item" id="updateModalBtn"><span>Check for Updates</span></button>
+        </div>
+      </div>
       <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
-      <button class="btn" id="exportBtn">Export JSON</button>
+      <button class="btn" id="pairModalBtn">Pair Device</button>
       <a class="btn" href="/" style="text-decoration: none;">Open Deck</a>
       <button class="btn primary" id="saveBtn">Save &amp; Sync</button>
     </div>
@@ -400,6 +409,6 @@
   <div class="context-menu hidden" id="contextMenu" role="menu"></div>
   <div class="toast-container" id="toastContainer"></div>
 
-  <script type="module" src="/static/js/editor.js?v=19"></script>
+  <script type="module" src="/static/js/editor.js?v=20"></script>
 </body>
 </html>

@@ -64,6 +64,8 @@ const els = {
   themeSwitcher: document.getElementById('themeSwitcher'),
   autoSwitchToggle: document.getElementById('autoSwitchToggle'),
   cmdPaletteBtn: document.getElementById('cmdPaletteBtn'),
+  toolsMenuBtn: document.getElementById('toolsMenuBtn'),
+  toolsMenuPopover: document.getElementById('toolsMenuPopover'),
   studioModalBtn: document.getElementById('studioModalBtn'),
   pluginsModalBtn: document.getElementById('pluginsModalBtn'),
   pluginsModal: document.getElementById('pluginsModal'),
@@ -305,7 +307,7 @@ async function loadInitialData() {
     if (els.appVersionPill && info.version) {
       els.appVersionPill.textContent = `v${info.version}`;
     }
-    els.clientCountPill.textContent = `${info.connected_clients || 0} device${info.connected_clients === 1 ? '' : 's'} connected`;
+    els.clientCountPill.textContent = `${info.connected_clients || 0} connected`;
 
     refreshRunningApps();
     renderInspector();
@@ -320,7 +322,7 @@ async function pollClientCount() {
     const resp = await fetch('/api/info');
     const info = await resp.json();
     const n = info.connected_clients || 0;
-    els.clientCountPill.textContent = `${n} device${n === 1 ? '' : 's'} connected`;
+    els.clientCountPill.textContent = `${n} connected`;
   } catch {}
 }
 
@@ -444,8 +446,10 @@ function renderPreview() {
     [cols, rows] = [rows, cols];
   }
   const isDense = cols > 9 || rows > 6;
+  const isCompact = cols >= 7 || rows >= 5;
   els.ipadFrame.classList.toggle('scrollable', isDense);
   els.previewGrid.classList.toggle('dense-scroll', isDense);
+  els.previewGrid.classList.toggle('compact-tiles', isCompact);
   els.previewGrid.style.setProperty('--cols', String(cols));
   els.previewGrid.style.setProperty('--rows', String(rows));
 
@@ -4446,6 +4450,35 @@ if (els.pluginsModalBtn) {
     renderHostRegistry();
     saveConfig(true);
     showToast('Removed host');
+  });
+}
+
+// ---------- Topbar Tools Popover Menu ----------
+
+function closeToolsMenu() {
+  if (!els.toolsMenuPopover) return;
+  els.toolsMenuPopover.classList.add('hidden');
+  els.toolsMenuBtn?.setAttribute('aria-expanded', 'false');
+}
+
+if (els.toolsMenuBtn && els.toolsMenuPopover) {
+  els.toolsMenuBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = els.toolsMenuPopover.classList.toggle('hidden');
+    els.toolsMenuBtn.setAttribute('aria-expanded', String(!isHidden));
+  });
+  els.toolsMenuPopover.addEventListener('click', (e) => {
+    if (e.target.closest('button.topbar-menu-item')) {
+      closeToolsMenu();
+    }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!els.toolsMenuPopover.classList.contains('hidden') && !els.toolsMenuPopover.contains(e.target) && !els.toolsMenuBtn.contains(e.target)) {
+      closeToolsMenu();
+    }
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeToolsMenu();
   });
 }
 

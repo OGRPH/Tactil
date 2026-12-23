@@ -90,6 +90,10 @@ $env:RUSTFLAGS = @(
 ) -join " "
 
 npx --yes @tauri-apps/cli@2 build --bundles nsis
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Tauri NSIS build failed (close any running Tactil window and retry)."
+    exit $LASTEXITCODE
+}
 
 $NsisDir = Join-Path $Root "desktop\target\release\bundle\nsis"
 $SetupExe = Get-ChildItem -Path $NsisDir -Filter "*-setup.exe" | Sort-Object LastWriteTime -Descending | Select-Object -First 1

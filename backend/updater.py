@@ -23,7 +23,7 @@ from backend.config_store import BASE_DIR, IS_FROZEN
 
 logger = logging.getLogger("glassdeck.updater")
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 GITHUB_OWNER = "neekzki"
 GITHUB_REPO = "GlassDeck"
 GITHUB_BRANCH = "main"

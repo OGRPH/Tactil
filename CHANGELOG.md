@@ -2,6 +2,20 @@
 
 All notable changes to **GlassDeck** are documented in this file.
 
+## [1.1.1] — 2026-12-23
+
+### Added
+- **Modern Floating Glass UI & Live Theme Switcher (`Glass | Obsidian | Light`):**
+  - Redesigned the Desktop Editor and Touch Device Deck with a floating frosted-glass island layout, Bento sidebar cards, machined glass device bezel, tactile liquid-glass keycaps, and an iOS Control Center–style page indicator pill.
+  - Added a live theme switcher pill right in the top bar (**Liquid Glass**, **Obsidian Pro**, and **Frosted Light**) that persists in config and syncs instantaneously to connected phones/tablets.
+- **Sim Racing Button Box Preset (`★ Presets` — 6×4, 2 Pages, 48 keys):**
+  - Curated from `r/simracing`, ACC, and iRacing GT3 button box layouts with auto-switching for ACC, iRacing, Assetto Corsa, Le Mans Ultimate, AMS2, and rFactor 2.
+  - **Page 1 (`Cockpit & Car`):** Ignition toggle, Starter, Headlights, Flash, Rain Light, Wipers, Pit Limiter, TC/ABS/Brake Bias/Engine Map, Relative (`F3`), Cycle MFD, Camera, VR Recenter, Mic Mute, Discord volume mixer, Save Clip, live GPU temp/load, and Clock.
+  - **Page 2 (`Pit Stop & Chat`):** Black Box D-Pad, iRacing pit macros (`#clear`, `#fr`, `#cleartires`, `#lf #rf #lr #rr`, `#fuel 10l/30l`), quick race chat, Tow/Esc, 45m Endurance Stint Timer, Master Audio Mute, Output Switcher, live CPU, and Spotify mixer.
+
+### Fixed
+- **COM Thread Garbage Collection Stability (`backend/win_audio.py`):** Added generation-0 GC collection on the dedicated COM worker thread inside `_run_com` to keep COM pointer releases on the owning thread.
+
 ## [1.1.0] — 2026-12-21
 
 ### Added

@@ -1,5 +1,5 @@
 import { SVG_ICONS, EMOJI_PRESETS, COLOR_PRESETS, renderIconHTML, isSafeImageUrl, escapeHtml } from './icons.js?v=8';
-import { PRESET_PROFILES, AI_PROFILE_PROMPT } from './presets.js?v=15';
+import { PRESET_PROFILES, AI_PROFILE_PROMPT, buildAiProfilePrompt } from './presets.js?v=16';
 
 // Ensure the Desktop Editor is never intercepted by a stale PWA Service Worker
 if ('serviceWorker' in navigator && ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname)) {
@@ -135,6 +135,17 @@ const els = {
   presetModalBtn: document.getElementById('presetModalBtn'),
   presetModal: document.getElementById('presetModal'),
   copyAiPromptBtn: document.getElementById('copyAiPromptBtn'),
+  toolsAiPromptBtn: document.getElementById('toolsAiPromptBtn'),
+  aiPromptModal: document.getElementById('aiPromptModal'),
+  closeAiPromptModalBtn: document.getElementById('closeAiPromptModalBtn'),
+  cancelAiPromptBtn: document.getElementById('cancelAiPromptBtn'),
+  aiPromptAppInput: document.getElementById('aiPromptAppInput'),
+  aiPromptGridInput: document.getElementById('aiPromptGridInput'),
+  aiPromptPagesInput: document.getElementById('aiPromptPagesInput'),
+  aiPromptGridChips: document.getElementById('aiPromptGridChips'),
+  aiPromptDetailsInput: document.getElementById('aiPromptDetailsInput'),
+  aiPromptPreview: document.getElementById('aiPromptPreview'),
+  copyBuiltAiPromptBtn: document.getElementById('copyBuiltAiPromptBtn'),
   closePresetModalBtn: document.getElementById('closePresetModalBtn'),
   presetGallery: document.getElementById('presetGallery'),
   addProfileBtn: document.getElementById('addProfileBtn'),
@@ -2398,22 +2409,71 @@ function openPresetModal() {
 
 els.presetModalBtn.addEventListener('click', openPresetModal);
 els.closePresetModalBtn.addEventListener('click', () => els.presetModal.classList.add('hidden'));
+function updateAiPromptPreview() {
+  if (!els.aiPromptPreview) return;
+  els.aiPromptPreview.value = buildAiProfilePrompt({
+    app: els.aiPromptAppInput?.value || '',
+    grid: els.aiPromptGridInput?.value || '5x3',
+    pages: els.aiPromptPagesInput?.value || '1',
+    details: els.aiPromptDetailsInput?.value || '',
+  });
+}
+
+function openAiPromptModal() {
+  if (!els.aiPromptModal) return;
+  els.presetModal?.classList.add('hidden');
+  const prof = getProfile();
+  if (prof && els.aiPromptGridInput && !els.aiPromptAppInput?.value) {
+    els.aiPromptGridInput.value = `${prof.cols || 5}x${prof.rows || 3}`;
+  }
+  updateAiPromptPreview();
+  els.aiPromptModal.classList.remove('hidden');
+  els.aiPromptAppInput?.focus();
+}
+
+function closeAiPromptModal() {
+  els.aiPromptModal?.classList.add('hidden');
+}
+
 if (els.copyAiPromptBtn) {
-  els.copyAiPromptBtn.addEventListener('click', async () => {
+  els.copyAiPromptBtn.addEventListener('click', openAiPromptModal);
+}
+if (els.toolsAiPromptBtn) {
+  els.toolsAiPromptBtn.addEventListener('click', openAiPromptModal);
+}
+if (els.aiPromptModal) {
+  els.closeAiPromptModalBtn?.addEventListener('click', closeAiPromptModal);
+  els.cancelAiPromptBtn?.addEventListener('click', closeAiPromptModal);
+  els.aiPromptModal.addEventListener('click', (e) => {
+    if (e.target === els.aiPromptModal) closeAiPromptModal();
+  });
+  [els.aiPromptAppInput, els.aiPromptGridInput, els.aiPromptPagesInput, els.aiPromptDetailsInput].forEach((inp) => {
+    inp?.addEventListener('input', updateAiPromptPreview);
+  });
+  els.aiPromptGridChips?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-ai-grid]');
+    if (!chip) return;
+    els.aiPromptGridInput.value = chip.dataset.aiGrid;
+    els.aiPromptGridChips.querySelectorAll('.chip').forEach((c) => c.classList.toggle('active', c === chip));
+    updateAiPromptPreview();
+  });
+  els.copyBuiltAiPromptBtn?.addEventListener('click', async () => {
+    updateAiPromptPreview();
+    const text = els.aiPromptPreview.value || AI_PROFILE_PROMPT;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(AI_PROFILE_PROMPT);
+        await navigator.clipboard.writeText(text);
       } else {
-        const ta = document.createElement('textarea');
-        ta.value = AI_PROFILE_PROMPT;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
+        els.aiPromptPreview.select();
         document.execCommand('copy');
-        ta.remove();
       }
-      showToast('AI Prompt copied! Paste into ChatGPT/Claude/Gemini, then Import JSON.');
+      const appName = (els.aiPromptAppInput?.value || '').trim();
+      showToast(
+        appName
+          ? `Copied AI prompt for "${appName}"! Paste into your AI, then Import JSON.`
+          : 'AI Prompt copied! Paste into ChatGPT/Claude/Gemini, then Import JSON.'
+      );
+      closeAiPromptModal();
     } catch {
       showToast('Could not access clipboard', true);
     }

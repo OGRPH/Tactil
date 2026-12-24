@@ -146,6 +146,21 @@ MY REQUEST (FILL THIS IN):
 - Number of Pages: [e.g. 1 or 2]
 - Must-Have Buttons: [list specific shortcuts, timers, widgets, or toggles]`;
 
+export function buildAiProfilePrompt({ app = '', grid = '5x3', pages = '1', details = '' } = {}) {
+  const base = AI_PROFILE_PROMPT.split('MY REQUEST (FILL THIS IN):')[0].trimEnd();
+  const appText = (app || '').trim() || '[Enter your program, game, or workflow]';
+  const gridText = (grid || '').trim() || '5x3';
+  const pagesText = (pages || '').trim() || '1';
+  const detailsText = (details || '').trim() || 'Include the most useful everyday shortcuts, toggles, and controls for this program.';
+  return `${base}
+
+MY REQUEST:
+- App / Workflow: ${appText}
+- Grid Size: ${gridText}
+- Number of Pages: ${pagesText}
+- Must-Have Buttons & Notes: ${detailsText}`;
+}
+
 export const PRESET_PROFILES = [
   {
     key: 'productivity',

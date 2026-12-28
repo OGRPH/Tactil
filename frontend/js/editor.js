@@ -11,10 +11,16 @@ if ('serviceWorker' in navigator && ['localhost', '127.0.0.1', '::1'].includes(w
   }
 }
 
-const VALID_THEMES = ['liquid-glass', 'obsidian', 'frosted-light'];
+const VALID_THEMES = ['light', 'dark'];
+
+function normalizeTheme(themeName) {
+  if (themeName === 'light' || themeName === 'frosted-light') return 'light';
+  if (themeName === 'dark' || themeName === 'obsidian' || themeName === 'liquid-glass') return 'dark';
+  return 'light';
+}
 
 function applyUiTheme(themeName) {
-  const t = VALID_THEMES.includes(themeName) ? themeName : 'liquid-glass';
+  const t = normalizeTheme(themeName);
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem('tactil_ui_theme', t); } catch {}
   const switcher = document.getElementById('themeSwitcher');
@@ -26,9 +32,9 @@ function applyUiTheme(themeName) {
 }
 
 try {
-  applyUiTheme(localStorage.getItem('tactil_ui_theme') || 'liquid-glass');
+  applyUiTheme(localStorage.getItem('tactil_ui_theme') || 'light');
 } catch {
-  applyUiTheme('liquid-glass');
+  applyUiTheme('light');
 }
 
 const state = {

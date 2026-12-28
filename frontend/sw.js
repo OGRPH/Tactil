@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tactil-shell-v1';
+const CACHE_NAME = 'tactil-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',

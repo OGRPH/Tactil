@@ -386,9 +386,8 @@ function formatTimer(sec) {
 
 function renderAll() {
   const settings = state.config?.settings || {};
-  const uiTheme = ['liquid-glass', 'obsidian', 'frosted-light'].includes(settings.ui_theme)
-    ? settings.ui_theme
-    : 'liquid-glass';
+  const rawTheme = settings.ui_theme || 'light';
+  const uiTheme = rawTheme === 'dark' || rawTheme === 'obsidian' || rawTheme === 'liquid-glass' ? 'dark' : 'light';
   document.documentElement.dataset.theme = uiTheme;
   els.statusBar.classList.toggle('hidden', settings.show_status_bar === false);
   if (settings.bg_color && settings.bg_color !== '#09090b') {
